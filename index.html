@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المختبر الافتراضي للفيزياء الكهرطيسية والدارات 3D</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at 50% 0%, #1e293b 0%, #070b14 75%);
+            color: #f8fafc;
+            min-height: 100vh;
+            padding: 20px 16px 40px;
+        }
+        .header {
+            max-width: 1140px;
+            margin: 0 auto 28px;
+            text-align: center;
+            padding: 24px 16px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid #1e293b;
+            border-radius: 18px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .header h1 {
+            font-size: clamp(1.4rem, 3vw, 2.1rem);
+            color: #38bdf8;
+            margin-bottom: 8px;
+            letter-spacing: -0.3px;
+        }
+        .header p {
+            color: #94a3b8;
+            font-size: 0.95rem;
+            max-width: 650px;
+            margin: 0 auto 16px;
+            line-height: 1.5;
+        }
+        .search-box {
+            max-width: 440px;
+            margin: 0 auto;
+            position: relative;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 11px 16px;
+            border-radius: 10px;
+            border: 1.5px solid #334155;
+            background: #020617;
+            color: #f8fafc;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-box input:focus { border-color: #38bdf8; }
+
+        .grid {
+            max-width: 1140px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+        }
+        .card {
+            background: linear-gradient(145deg, #111827, #0b1120);
+            border: 1px solid #1f2937;
+            border-radius: 16px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            border-color: #38bdf8;
+            box-shadow: 0 12px 28px rgba(14, 165, 233, 0.18);
+        }
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .badge {
+            background: rgba(56, 189, 248, 0.15);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .icon {
+            font-size: 1.5rem;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #1e293b;
+            border-radius: 10px;
+        }
+        .card h2 {
+            font-size: 1.15rem;
+            color: #f8fafc;
+            margin-bottom: 6px;
+        }
+        .card p {
+            font-size: 0.88rem;
+            color: #94a3b8;
+            line-height: 1.45;
+            margin-bottom: 14px;
+            flex: 1;
+        }
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 10px;
+            border-top: 1px solid #1e293b;
+            font-size: 0.82rem;
+        }
+        .formula {
+            font-family: monospace;
+            color: #fbbf24;
+            background: #020617;
+            padding: 3px 8px;
+            border-radius: 6px;
+            direction: ltr;
+        }
+        .start-link {
+            color: #00ff88;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .footer-note {
+            text-align: center;
+            margin-top: 32px;
+            color: #64748b;
+            font-size: 0.82rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <h1>المختبر الافتراضي للتجارب الفيزيائية ثلاثية الأبعاد (3D)</h1>
+        <p>محاكاة تفاعلية متكاملة لتوصيل الدارات المخبرية، وضبط الأجهزة، وأخذ القياسات العملية بدقة.</p>
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="ابحث عن تجربة (مثل: لابلاس، الطنين، هلمهولتز...)">
+        </div>
+    </header>
+
+    <main class="grid" id="experimentsGrid">
+        <!-- 1. المحولة -->
+        <a href="exp1.html" class="card" data-title="المحولة الكهربائية Transformer نسبة التحويل">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 1</span>
+                    <div class="icon">⚡</div>
+                </div>
+                <h2>المحولة الكهربائية</h2>
+                <p>دراسة نسبة التحويل بين الملف الابتدائي والثانوي، وقياس التوتر والتيار في حالتي الفراغ والحمل.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">V₂ / V₁ = N₂ / N₁</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+
+        <!-- 2. البطاء المغناطيسي -->
+        <a href="exp2.html" class="card" data-title="البطاء المغناطيسي التخلف Hysteresis راسم الاشارة">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 2</span>
+                    <div class="icon">🧲</div>
+                </div>
+                <h2>البطاء المغناطيسي</h2>
+                <p>رسم حلقة التخلف المغناطيسي B(H) للنواة الحديدية على راسم الإشارة وتعيين المغنطة المتبقية والحقل القسري.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">B = f(H)</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+
+        <!-- 3. التحريض -->
+        <a href="exp3.html" class="card" data-title="التحريض الكهرطيسي فاراداي Induction">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 3</span>
+                    <div class="icon">🔄</div>
+                </div>
+                <h2>التحريض الكهرطيسي</h2>
+                <p>تحقيق قانون فاراداي ولنز وتوليد القوة المحركة الكهربائية المتحرضة بتغير التدفق المغناطيسي.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">ε = -N · dΦ/dt</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+
+        <!-- 4. وشائع هلمهولتز -->
+        <a href="exp4.html" class="card" data-title="وشائع هلمهولتز هلمونتز Helmholtz الحقل المغناطيسي">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 4</span>
+                    <div class="icon">🌀</div>
+                </div>
+                <h2>وشائع هلمهولتز</h2>
+                <p>دراسة توزع الحقل المغناطيسي المنتظم بين وشيعتين متقابلتين على مسافة تساوي نصف قطرهما.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">B = (4/5)^(3/2) · μ₀NI/R</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+
+        <!-- 5. انحراف الحزمة بالكهرباء -->
+        <a href="exp5.html" class="card" data-title="انحراف الحزمة بالكهرباء تيلترون Teltron المكثفة">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 5</span>
+                    <div class="icon">🔋</div>
+                </div>
+                <h2>انحراف الحزمة بالكهرباء</h2>
+                <p>دراسة المسار القطعي المكافئ لحزمة إلكترونية داخل حقل كهربائي منتظم بين لبوسي مكثفة في أنبوب تيلترون.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">y = (Vp / 4d·Va) · x²</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+
+        <!-- 6. انحراف الحزمة بالمغناطيس -->
+        <a href="exp6.html" class="card" data-title="انحراف الحزمة بالمغناطيس الشحنة النوعية e/m">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 6</span>
+                    <div class="icon">🎯</div>
+                </div>
+                <h2>انحراف الحزمة بالمغناطيس</h2>
+                <p>تعيين الشحنة النوعية للإلكترون (e/m) من خلال انحراف الحزمة بمسار دائري داخل حقل وشائع هلمهولتز.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">e/m = 2Va / (B² · R²)</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+
+        <!-- 7. قوة لابلاس -->
+        <a href="exp7.html" class="card" data-title="قوة لابلاس Laplace الميزان الحساس">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 7</span>
+                    <div class="icon">⚖️</div>
+                </div>
+                <h2>قوة لابلاس</h2>
+                <p>قياس القوة الكهرطيسية المؤثرة على ناقل مستقيم يمر فيه تيار كهربائي داخل حقل مغناطيسي باستخدام الميزان الحساس.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">F = I · L · B = Δm·g</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+             </a>
+
+        <!-- 8. مقسم الكمون -->
+        <a href="exp8.html" class="card" data-title="مقسم الكمون الموهن T-Pad صناديق القوابس">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 8</span>
+                    <div class="icon">🎛️</div>
+                </div>
+                <h2>مقسم الكمون (الموهّن T)</h2>
+                <p>تحقيق مطابقة الممانعة وتخفيض الجهد بنسبة N باستخدام صناديق المقاومات ذات القوابس النحاسية.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">N = Vᵢ / V₀</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+
+        <!-- 9. معامل جودة الطنين -->
+        <a href="exp9.html" class="card" data-title="معامل جودة الطنين RLC Resonance Quality Factor">
+            <div>
+                <div class="card-top">
+                    <span class="badge">التجربة 9</span>
+                    <div class="icon">📈</div>
+                </div>
+                <h2>معامل جودة الطنين</h2>
+                <p>رسم منحنى الطنين I(f) لدارة RLC تسلسلية وتعيين تردد الطنين وعرض الحزمة لحساب معامل الجودة Q.</p>
+            </div>
+            <div class="card-footer">
+                <span class="formula">Q = f₀ / Δf</span>
+                <span class="start-link">ابدأ التجربة ←</span>
+            </div>
+        </a>
+    </main>
+
+    <div class="footer-note">
+        ملاحظة: تأكد من حفظ ملفات التجارب التسع في نفس المجلد بالأسماء (exp1.html إلى exp9.html).
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const cards = document.querySelectorAll('.card');
+
+        searchInput.addEventListener('input', () => {
+            const q = searchInput.value.trim().toLowerCase();
+            cards.forEach(card => {
+                const text = (card.textContent + ' ' + card.getAttribute('data-title')).toLowerCase();
+                card.style.display = text.includes(q) ? 'flex' : 'none';
+            });
+        });
+    </script>
+</body>
+</html>
+

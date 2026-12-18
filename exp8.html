@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مختبر الموهن المتناظر (T-Pad) وصناديق Griffin & George 3D</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #070b14; color: #f8fafc; margin: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; }
+        .container { max-width: 1080px; width: 100%; background: #111827; padding: 10px; border-radius: 14px; border: 1px solid #1f2937; box-shadow: 0 12px 30px rgba(0,0,0,0.65); }
+        .main-stage { display: grid; grid-template-columns: 1.32fr 1fr; gap: 10px; align-items: stretch; }
+        @media (max-width: 850px) { .main-stage { grid-template-columns: 1fr; } }
+        .lab-column { display: flex; flex-direction: column; gap: 8px; }
+        .lab-3d-wrapper { position: relative; width: 100%; height: 350px; background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 85%); border: 1.5px solid #334155; border-radius: 12px; overflow: hidden; touch-action: none; }
+        canvas#scene3d { width: 100%; height: 100%; display: block; }
+        .rotate-hint { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #94a3b8; background: rgba(15, 23, 42, 0.6); padding: 3px 8px; border-radius: 5px; pointer-events: none; }
+        .btn-reset-view { position: absolute; top: 6px; left: 8px; background: rgba(30, 41, 59, 0.85); color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer; }
+        .meters-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #0f172a; padding: 8px 10px; border-radius: 10px; border: 1px solid #1e293b; }
+        .meter-card { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; text-align: center; }
+        .meter-card .lbl { font-size: 11px; color: #94a3b8; margin-bottom: 2px; font-weight: bold; }
+        .meter-card .num { font-size: 17px; font-weight: bold; font-family: monospace; direction: ltr; }
+        .num.vi { color: #38bdf8; }
+        .num.ii { color: #fbbf24; }
+        .num.vo { color: #00ff88; }
+        .guide-bar { background: #0f172a; border: 1px solid #1e293b; border-right: 3px solid #38bdf8; border-radius: 9px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .guide-text { font-size: 11.5px; color: #e2e8f0; line-height: 1.35; flex: 1; }
+        .guide-text b { color: #38bdf8; }
+        .guide-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .btn-auto { background: linear-gradient(180deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 7px; padding: 7px 10px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-rewire { background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 7px; padding: 7px 10px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .plugs-panel { background: #0b1120; border: 1.5px solid #334155; border-radius: 12px; padding: 9px; display: flex; flex-direction: column; justify-content: space-between; gap: 7px; }
+        .panel-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 5px; border-bottom: 1px solid #1e293b; font-size: 11.5px; font-weight: bold; color: #e2e8f0; }
+        .panel-header span.tag { background: #1e293b; color: #38bdf8; padding: 2px 7px; border-radius: 5px; font-size: 10px; direction: ltr; }
+        .box-control { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 8px; }
+        .box-title { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: bold; margin-bottom: 5px; }
+        .box-title span.ohm { color: #00ff88; font-family: monospace; font-size: 13px; direction: ltr; background: #020617; padding: 1px 7px; border-radius: 5px; border: 1px solid #334155; }
+        .gg-board { background: #090d16; border: 1px solid #334155; border-radius: 6px; padding: 5px; display: flex; flex-direction: column; gap: 4px; direction: ltr; }
+        .gg-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+        .plug-btn { background: #1e293b; color: #f8fafc; border: 1.5px solid #94a3b8; border-radius: 5px; padding: 4px 2px; font-size: 10px; font-weight: bold; font-family: monospace; cursor: pointer; text-align: center; transition: all 0.12s; }
+        .plug-btn.removed { background: radial-gradient(circle, #020617 30%, #cbd5e1 35%, #94a3b8 100%); color: #fbbf24; text-shadow: 0 1px 2px #000, 0 0 4px #000; border-color: #fbbf24; }
+        .plug-btn.inf-btn { grid-column: span 6; background: #1c1917; border-color: #78716c; color: #d6d3d1; padding: 3px; font-size: 9.5px; }
+        .plug-btn.inf-btn.removed { background: #7f1d1d; border-color: #ef4444; color: #fecaca; text-shadow: none; }
+        .btn-insert-all { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: bold; cursor: pointer; width: 100%; }
+        @media (max-width: 600px) {
+            body { padding: 4px; }
+            .container { padding: 6px; border-radius: 12px; }
+            .lab-3d-wrapper { height: 270px; }
+            .meter-card .num { font-size: 15px; }
+            .guide-bar { flex-direction: column; align-items: stretch; padding: 6px 8px; gap: 6px; }
+            .guide-text { font-size: 11px; text-align: center; }
+            .guide-btns { width: 100%; }
+            .btn-auto, .btn-rewire { flex: 1; padding: 8px 6px; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-stage">
+            <div class="lab-column">
+                <div class="lab-3d-wrapper" id="touch-area">
+                    <span class="rotate-hint">إصبع للتدوير • إصبعان للتكبير والتحريك</span>
+                    <button class="btn-reset-view" id="reset-view-btn" title="إعادة ضبط الرؤية">↺ وسط</button>
+                    <canvas id="scene3d"></canvas>
+                </div>
+
+                <div class="meters-strip">
+                    <div class="meter-card">
+                        <div class="lbl">فولتمتر الدخل (Vᵢ)</div>
+                        <div class="num vi" id="disp-vi">0.00 V</div>
+                    </div>
+                    <div class="meter-card">
+                        <div class="lbl">الأمبيرمتر (I)</div>
+                        <div class="num ii" id="disp-i">0.0 mA</div>
+                    </div>
+                    <div class="meter-card">
+                        <div class="lbl">فولتمتر الخرج (V₀)</div>
+                        <div class="num vo" id="disp-vo">0.00 V</div>
+                    </div>
+                </div>
+
+                <div class="guide-bar">
+                    <div class="guide-text" id="guide-msg"><b>المهمة (0/8):</b> اسحب سلكاً أحمر من موجب المنبع (يسار) إلى الطرف المشترك (*) في الأمبيرمتر.</div>
+                    <div class="guide-btns">
+                        <button class="btn-rewire" id="rewire-btn">إعادة التوصيل</button>
+                        <button class="btn-auto" id="auto-wire-btn">توصيل تلقائي</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="plugs-panel">
+                <div class="panel-header">
+                    <span>صناديق Griffin & George (انزع القابس الأسود)</span>
+                    <span class="tag">Vᵢ = 3V | R_L = 125Ω</span>
+                </div>
+
+                <div class="box-control">
+                    <div class="box-title">
+                        <span>1. صندوق المقاومات الصغيرة (r₁):</span>
+                        <span class="ohm" id="val-r1">0.0 Ω</span>
+                    </div>
+                    <div class="gg-board" id="board-r1"></div>
+                </div>
+
+                <div class="box-control">
+                    <div class="box-title">
+                        <span>2. صندوق المقاومات الكبيرة التفرعي (R):</span>
+                        <span class="ohm" id="val-R">0 Ω</span>
+                    </div>
+                    <div class="gg-board" id="board-R"></div>
+                </div>
+
+                <div class="box-control">
+                    <div class="box-title">
+                        <span>3. صندوق المقاومات الصغيرة (r₂):</span>
+                        <span class="ohm" id="val-r2">0.0 Ω</span>
+                    </div>
+                    <div class="gg-board" id="board-r2"></div>
+                </div>
+
+                <button class="btn-insert-all" id="insert-all-btn">إعادة جميع القوابس السوداء (تصفير المقاومات)</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const Vi_source = 3.0;
+        const RL_load = 125.0;
+
+        const smallTopVals = new Array(2, 5, 10, 20, 20, 50);
+        const smallBotVals = new Array(0.1, 0.2, 0.2, 0.5, 1, 2);
+        const largeTopVals = new Array(1, 2, 2, 5, 10, 20);
+        const largeBotVals = new Array(20, 50, 100, 200, 200, 500);
+
+        function createBoxState(topArr, botArr) {
+            return {
+                top: topArr.map(v => ({ val: v, removed: false })),
+                bot: botArr.map(v => ({ val: v, removed: false })),
+                infRemoved: false
+            };
+        }
+
+        const boxesState = {
+            r1: createBoxState(smallTopVals, smallBotVals),
+            R:  createBoxState(largeTopVals, largeBotVals),
+            r2: createBoxState(smallTopVals, smallBotVals)
+        };
+
+        function getBoxResistance(key) {
+            const st = boxesState[key];
+            if (st.infRemoved) return Infinity;
+            const sTop = st.top.reduce((sum, p) => sum + (p.removed ? p.val : 0), 0);
+            const sBot = st.bot.reduce((sum, p) => sum + (p.removed ? p.val : 0), 0);
+            return Math.round((sTop + sBot) * 10) / 10;
+        }
+
+        let rotY = 0.0, rotX = 0.44;
+        let zoomLevel = 1.0;
+        let panX = 0, panY = 0;
+        let dragMode = 'none';
+        let lastX = 0, lastY = 0;
+        let activeSocket = null;
+        let pointerPos = { x: 0, y: 0 };
+        let screenSockets = new Array();
+
+        let pointers = new Map();
+        let initialPinchDist = null;
+        let initialZoom = 1.0;
+        let lastPinchCenter = null;
+
+        const sockets3D = {
+            src_pos: { x: -168, y: -12,  z: -28, type: 'red' },
+            src_neg: { x: -168, y: -12,  z: 32,  type: 'silver' },
+            amm_in:  { x: -125, y: -7.8, z: -22, type: 'silver' },
+            amm_out: { x: -115, y: -7.8, z: -22, type: 'red' },
+            r1_in:   { x: -74,  y: -12,  z: -28, type: 'red' },
+            r1_out:  { x: -30,  y: -12,  z: -28, type: 'blue' },
+            r2_in:   { x: 16,   y: -12,  z: -28, type: 'blue' },
+            r2_out:  { x: 60,   y: -12,  z: -28, type: 'red' },
+            R_top:   { x: -7,   y: -12,  z: 4,   type: 'blue' },
+            R_bot:   { x: -7,   y: -12,  z: 38,  type: 'silver' },
+            rl_top:  { x: 108,  y: -8,   z: -28, type: 'red' },
+            rl_bot:  { x: 108,  y: -8,   z: 32,  type: 'silver' },
+            v0_pos:  { x: 158,  y: -8,   z: -28, type: 'red' },
+            v0_neg:  { x: 158,  y: -8,   z: 32,  type: 'silver' }
+        };
+
+        const requiredWires = new Array(
+            { id: 1, a: 'src_pos', b: 'amm_in',  col: '#ef4444', arc: 14, done: false, hint: "1. اسحب سلكاً أحمر من موجب المنبع (يسار) إلى الطرف المشترك (*) في الأمبيرمتر." },
+            { id: 2, a: 'amm_out', b: 'r1_in',   col: '#ef4444', arc: 14, done: false, hint: "2. اسحب من مجال (1A) الأوسط في الأمبيرمتر إلى مدخل الصندوق (r₁)." },
+            { id: 3, a: 'r1_out',  b: 'r2_in',   col: '#38bdf8', arc: 14, done: false, hint: "3. صل مخرج الصندوق (r₁) بمدخل الصندوق (r₂) بسلك أزرق." },
+            { id: 4, a: 'r1_out',  b: 'R_top',   col: '#38bdf8', arc: 14, done: false, hint: "4. صل نقطة الوسط (r₁) بالطرف العلوي لصندوق القوابس التفرعي (R)." },
+            { id: 5, a: 'r2_out',  b: 'rl_top',  col: '#ef4444', arc: 16, done: false, hint: "5. اسحب من مخرج الصندوق (r₂) إلى الطرف العلوي لمقاومة الحمل (R_L)." },
+            { id: 6, a: 'rl_top',  b: 'v0_pos',  col: '#ef4444', arc: 14, done: false, hint: "6. صل مقاومة الحمل (R_L) بموجب فولتمتر الخرج (V₀) في أقصى اليمين." },
+            { id: 7, a: 'src_neg', b: 'R_bot',   col: '#94a3b8', arc: 12, done: false, hint: "7. الخط المشترك السفلي: صل سالب المنبع بالطرف السفلي للصندوق (R)." },
+            { id: 8, a: 'R_bot',   b: 'rl_bot',  col: '#94a3b8', arc: 12, done: false, dualGround: true, hint: "8. أكمل الخط السفلي من الصندوق (R) إلى أسفل الحمل (R_L) وفولتمتر الخرج." }
+        );
+
+        function isCircuitComplete() { return requiredWires.every(w => w.done); }
+
+        function updateGuideUI(err) {
+            const msg = document.getElementById('guide-msg');
+            const done = requiredWires.filter(w => w.done).length;
+            if (err) { msg.innerHTML = "<b style='color:#ef4444'>توصيل خاطئ!</b> " + err; return; }
+            if (done === 8) {
+                msg.innerHTML = "<b style='color:#22c55e'>اكتمل التوصيل بنجاح (8/8)!</b> انزع القوابس السوداء لتعيين r و R واقرأ V₀ و I.";
+            } else {
+                const next = requiredWires.find(w => !w.done);
+                msg.innerHTML = "<b>المهمة (" + done + "/8):</b> " + next.hint;
+            }
+        }
+        function formatResLabel(key, isSmall) {
+            const val = getBoxResistance(key);
+            if (!isFinite(val)) return '∞ (INF)';
+            return (isSmall ? val.toFixed(1) : val.toString()) + ' Ω';
+        }
+
+        function buildGGBoardUI(boxKey, boardId, labelId, isSmall) {
+            const board = document.getElementById(boardId);
+            const st = boxesState[boxKey];
+            board.innerHTML = '';
+
+            const renderRow = (arr) => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'gg-row';
+                arr.forEach(plug => {
+                    const btn = document.createElement('button');
+                    btn.className = 'plug-btn' + (plug.removed ? ' removed' : '');
+                    btn.textContent = plug.val;
+                    btn.addEventListener('click', () => {
+                        plug.removed = !plug.removed;
+                        btn.classList.toggle('removed', plug.removed);
+                        document.getElementById(labelId).textContent = formatResLabel(boxKey, isSmall);
+                    });
+                    rowDiv.appendChild(btn);
+                });
+                board.appendChild(rowDiv);
+            };
+
+            renderRow(st.top);
+            renderRow(st.bot);
+
+            const infBtn = document.createElement('button');
+            infBtn.className = 'plug-btn inf-btn' + (st.infRemoved ? ' removed' : '');
+            infBtn.textContent = st.infRemoved ? 'INF (مفتوح ∞ - انقر لإعادة القابس)' : 'قابس اللانهاية (INF)';
+            infBtn.addEventListener('click', () => {
+                st.infRemoved = !st.infRemoved;
+                infBtn.classList.toggle('removed', st.infRemoved);
+                infBtn.textContent = st.infRemoved ? 'INF (مفتوح ∞ - انقر لإعادة القابس)' : 'قابس اللانهاية (INF)';
+                document.getElementById(labelId).textContent = formatResLabel(boxKey, isSmall);
+            });
+            board.appendChild(infBtn);
+            document.getElementById(labelId).textContent = formatResLabel(boxKey, isSmall);
+        }
+
+        function initAllBoards() {
+            buildGGBoardUI('r1', 'board-r1', 'val-r1', true);
+            buildGGBoardUI('R',  'board-R',  'val-R',  false);
+            buildGGBoardUI('r2', 'board-r2', 'val-r2', true);
+        }
+        initAllBoards();
+
+        document.getElementById('insert-all-btn').addEventListener('click', () => {
+            new Array('r1', 'R', 'r2').forEach(k => {
+                boxesState[k].top.forEach(p => p.removed = false);
+                boxesState[k].bot.forEach(p => p.removed = false);
+                boxesState[k].infRemoved = false;
+            });
+            initAllBoards();
+        });
+
+        function calcTPadPhysics() {
+            if (!isCircuitComplete()) return { Vi: 0, I_mA: 0, V0: 0 };
+            const R_source = 1.5;
+            const R_ammeter = 27.5;
+            const r1 = getBoxResistance('r1');
+            const R_shunt = getBoxResistance('R');
+            const r2 = getBoxResistance('r2');
+
+            if (!isFinite(r1)) return { Vi: Vi_source, I_mA: 0, V0: 0 };
+
+            const R_right = isFinite(r2) ? (r2 + RL_load) : Infinity;
+            let R_parallel = 0;
+
+            if (!isFinite(R_shunt) && !isFinite(R_right)) R_parallel = Infinity;
+            else if (!isFinite(R_shunt)) R_parallel = R_right;
+            else if (!isFinite(R_right)) R_parallel = R_shunt;
+            else if (R_shunt > 0) R_parallel = (R_shunt * R_right) / (R_shunt + R_right);
+
+            const R_total = R_source + R_ammeter + r1 + R_parallel;
+            const I_amp = (isFinite(R_total) && R_total > 0) ? (Vi_source / R_total) : 0;
+            const Vi_actual = Vi_source - (I_amp * R_source);
+            const V_node = isFinite(R_parallel) ? (I_amp * R_parallel) : Vi_actual;
+            const V0_actual = (isFinite(R_right) && R_right > 0) ? V_node * (RL_load / R_right) : 0;
+
+            return { Vi: Vi_actual, I_mA: I_amp * 1000, V0: V0_actual };
+        }
+
+        const touchArea = document.getElementById('touch-area');
+        touchArea.addEventListener('contextmenu', e => e.preventDefault());
+
+        touchArea.addEventListener('pointerdown', e => {
+            if (e.target.tagName === 'BUTTON') return;
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (pointers.size === 2) {
+                dragMode = 'pinch_pan'; activeSocket = null;
+                const pts = Array.from(pointers.values());
+                initialPinchDist = Math.hypot(pts.at(0).x - pts.at(1).x, pts.at(0).y - pts.at(1).y);
+                initialZoom = zoomLevel;
+                lastPinchCenter = { x: (pts.at(0).x + pts.at(1).x) / 2, y: (pts.at(0).y + pts.at(1).y) / 2 };
+                return;
+            }
+            if (e.button === 2) { dragMode = 'pan_mouse'; lastX = e.clientX; lastY = e.clientY; return; }
+
+            const rect = touchArea.getBoundingClientRect();
+            const px = e.clientX - rect.left, py = e.clientY - rect.top;
+            let nearest = null, minDist = 36;
+            screenSockets.forEach(s => {
+                const d = Math.hypot(s.x - px, s.y - py);
+                if (d < minDist) { minDist = d; nearest = s.id; }
+            });
+            if (nearest) { dragMode = 'wire'; activeSocket = nearest; pointerPos = { x: px, y: py }; }
+            else { dragMode = 'rotate'; lastX = e.clientX; lastY = e.clientY; }
+        });
+
+        window.addEventListener('pointermove', e => {
+            if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (dragMode === 'pinch_pan' && pointers.size === 2) {
+                const pts = Array.from(pointers.values());
+                const curDist = Math.hypot(pts.at(0).x - pts.at(1).x, pts.at(0).y - pts.at(1).y);
+                if (initialPinchDist > 0) zoomLevel = Math.max(0.6, Math.min(2.6, initialZoom * (curDist / initialPinchDist)));
+                const curCenter = { x: (pts.at(0).x + pts.at(1).x) / 2, y: (pts.at(0).y + pts.at(1).y) / 2 };
+                if (lastPinchCenter) { panX += curCenter.x - lastPinchCenter.x; panY += curCenter.y - lastPinchCenter.y; }
+                lastPinchCenter = curCenter;
+                return;
+            }
+            if (dragMode === 'pan_mouse') { panX += e.clientX - lastX; panY += e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; return; }
+            if (dragMode === 'wire') {
+                const rect = touchArea.getBoundingClientRect();
+                pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            } else if (dragMode === 'rotate' && pointers.size === 1) {
+                rotY += (e.clientX - lastX) * 0.009;
+                rotX = Math.max(0.18, Math.min(1.05, rotX + (e.clientY - lastY) * 0.007));
+                lastX = e.clientX; lastY = e.clientY;
+            }
+        });
+
+        function handlePointerEnd(e) {
+            pointers.delete(e.pointerId);
+            if (pointers.size < 2) { initialPinchDist = null; lastPinchCenter = null; }
+            if (dragMode === 'wire' && activeSocket) {
+                let target = null, minDist = 38;
+                screenSockets.forEach(s => {
+                    if (s.id !== activeSocket) {
+                        const d = Math.hypot(s.x - pointerPos.x, s.y - pointerPos.y);
+                        if (d < minDist) { minDist = d; target = s.id; }
+                    }
+                });
+                if (target) {
+                    const match = requiredWires.find(w => (w.a === activeSocket && w.b === target) || (w.b === activeSocket && w.a === target));
+                    if (match) { match.done = true; updateGuideUI(null); }
+                    else { updateGuideUI("راجع طرفي السلك حسب مخطط شبكة T."); }
+                }
+            }
+            if (pointers.size === 0) { dragMode = 'none'; activeSocket = null; }
+        }
+
+        window.addEventListener('pointerup', handlePointerEnd);
+        window.addEventListener('pointercancel', handlePointerEnd);
+        touchArea.addEventListener('wheel', e => { e.preventDefault(); zoomLevel = Math.max(0.6, Math.min(2.6, zoomLevel - e.deltaY * 0.001)); }, { passive: false });
+        document.getElementById('reset-view-btn').addEventListener('click', () => { zoomLevel = 1.0; panX = 0; panY = 0; rotY = 0.0; rotX = 0.44; });
+        document.getElementById('auto-wire-btn').addEventListener('click', () => { requiredWires.forEach(w => w.done = true); updateGuideUI(null); });
+        document.getElementById('rewire-btn').addEventListener('click', () => { requiredWires.forEach(w => w.done = false); updateGuideUI(null); });
+        function project3D(x, y, z, cx, cy, scale) {
+            const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+            const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+            const x1 = x * cosY - z * sinY, z1 = z * cosY + x * sinY;
+            const y2 = y * cosX - z1 * sinX, z2 = z1 * cosX + y * sinX;
+            const f = 570 / (570 + z2);
+            return { x: cx + x1 * scale * f, y: cy + y2 * scale * f, z: z2, f };
+        }
+
+        function drawShadow3D(ctx, x, z, w, d, cx, cy, scale) {
+            const hw = w * 0.56, hd = d * 0.56;
+            const pts = new Array(
+                project3D(x - hw, 6, z - hd, cx, cy, scale), project3D(x + hw, 6, z - hd, cx, cy, scale),
+                project3D(x + hw, 6, z + hd, cx, cy, scale), project3D(x - hw, 6, z + hd, cx, cy, scale)
+            );
+            ctx.beginPath();
+            pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'; ctx.fill();
+        }
+
+        function drawBox3D(ctx, x, y, z, w, h, d, cols, cx, cy, scale, strokeCol) {
+            const hw = w / 2, hh = h / 2, hd = d / 2;
+            const pts = new Array(
+                project3D(x - hw, y - hh, z - hd, cx, cy, scale), project3D(x + hw, y - hh, z - hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z - hd, cx, cy, scale), project3D(x - hw, y + hh, z - hd, cx, cy, scale),
+                project3D(x - hw, y - hh, z + hd, cx, cy, scale), project3D(x + hw, y - hh, z + hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z + hd, cx, cy, scale), project3D(x - hw, y + hh, z + hd, cx, cy, scale)
+            );
+            const faces = new Array(
+                { idx: new Array(4, 5, 6, 7), col: cols.front }, { idx: new Array(0, 1, 2, 3), col: cols.front },
+                { idx: new Array(0, 1, 5, 4), col: cols.top }, { idx: new Array(1, 2, 6, 5), col: cols.side },
+                { idx: new Array(0, 3, 7, 4), col: cols.side }
+            );
+            faces.sort((a, b) => (b.idx.reduce((s, i) => s + pts.at(i).z, 0) - a.idx.reduce((s, i) => s + pts.at(i).z, 0)));
+            faces.forEach(f => {
+                ctx.beginPath();
+                f.idx.forEach((i, k) => {
+                    const p = pts.at(i);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath(); ctx.fillStyle = f.col; ctx.fill();
+                ctx.strokeStyle = strokeCol || 'rgba(15, 23, 42, 0.8)'; ctx.lineWidth = 1; ctx.stroke();
+            });
+            return project3D(x, y - hh, z, cx, cy, scale);
+        }
+
+        function drawGriffinGeorgeBox3D(ctx, x, z, w, d, label, boxKey, isSmall, cx, cy, scale) {
+            drawShadow3D(ctx, x, z, w + 4, d + 4, cx, cy, scale);
+            drawBox3D(ctx, x, -4, z, w, 16, d, { top: '#111827', front: '#090d16', side: '#020617' }, cx, cy, scale, '#334155');
+
+            const st = boxesState[boxKey];
+            const startX = x - (w - 14) / 2;
+            const stepX = (w - 14) / 5;
+            const zRows = new Array(z - d * 0.24, z + d * 0.24);
+            const rowArrays = new Array(st.top, st.bot);
+
+            rowArrays.forEach((arr, rIdx) => {
+                const rz = zRows.at(rIdx);
+                arr.forEach((plug, cIdx) => {
+                    const px = startX + cIdx * stepX;
+                    const ringP = project3D(px, -12.3, rz, cx, cy, scale);
+
+                    ctx.beginPath();
+                    ctx.arc(ringP.x, ringP.y, 2.4 * ringP.f, 0, Math.PI * 2);
+                    ctx.fillStyle = plug.removed ? '#020617' : '#cbd5e1';
+                    ctx.fill();
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 1 * ringP.f;
+                    ctx.stroke();
+
+                    if (!plug.removed) {
+                        const knobP = project3D(px, -14.8, rz, cx, cy, scale);
+                        ctx.beginPath();
+                        ctx.arc(knobP.x, knobP.y, 1.9 * knobP.f, 0, Math.PI * 2);
+                        ctx.fillStyle = '#090d16';
+                        ctx.fill();
+                        ctx.strokeStyle = '#64748b';
+                        ctx.lineWidth = 0.9 * knobP.f;
+                        ctx.stroke();
+                    }
+                });
+            });
+
+            const lblP = project3D(x, -21, z, cx, cy, scale);
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = `bold ${Math.max(8, Math.round(8.8 * lblP.f))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`${label} (${formatResLabel(boxKey, isSmall)})`, lblP.x, lblP.y);
+        }
+
+        function drawInstruments3D(ctx, cx, cy, scale, physics) {
+            drawShadow3D(ctx, -172, 2, 42, 76, cx, cy, scale);
+            drawBox3D(ctx, -172, -10, 2, 38, 24, 72, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            const lcdVi = drawBox3D(ctx, -172, -22.5, 2, 30, 1.2, 20, { top: '#020617', front: '#020617', side: '#020617' }, cx, cy, scale, '#38bdf8');
+            ctx.fillStyle = '#38bdf8'; ctx.font = `bold ${Math.max(8, Math.round(9 * lcdVi.f))}px monospace`; ctx.textAlign = 'center';
+            ctx.fillText('Vᵢ:' + physics.Vi.toFixed(2) + 'V', lcdVi.x, lcdVi.y + 3);
+
+            drawShadow3D(ctx, -115, -34, 38, 34, cx, cy, scale);
+            drawBox3D(ctx, -115, -3, -25, 34, 8, 16, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale);
+            drawBox3D(ctx, -115, -7.2, -24, 30, 0.8, 10, { top: '#0284c7', front: '#0369a1', side: '#0c4a6e' }, cx, cy, scale);
+
+            const p3A = project3D(-105, -7.8, -22, cx, cy, scale);
+            ctx.beginPath(); ctx.arc(p3A.x, p3A.y, 3.8 * p3A.f, 0, Math.PI * 2);
+            ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1; ctx.stroke();
+
+            drawBox3D(ctx, -115, -18, -38, 34, 26, 14, { top: '#e2e8f0', front: '#f8fafc', side: '#cbd5e1' }, cx, cy, scale, '#94a3b8');
+
+            const dialCenter = project3D(-115, -11, -30.8, cx, cy, scale);
+            const rDial = 13 * dialCenter.f;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(dialCenter.x, dialCenter.y, rDial, -Math.PI * 0.82, -Math.PI * 0.18);
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2 * dialCenter.f; ctx.stroke();
+
+            const ratio = Math.min(1.0, (physics.I_mA / 1000) * 4.5);
+            const needleAng = -Math.PI * 0.82 + ratio * (Math.PI * 0.64);
+            ctx.beginPath();
+            ctx.moveTo(dialCenter.x, dialCenter.y);
+            ctx.lineTo(dialCenter.x + Math.cos(needleAng) * (rDial - 1.5), dialCenter.y + Math.sin(needleAng) * (rDial - 1.5));
+            ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.6 * dialCenter.f; ctx.stroke();
+            ctx.restore();
+
+            drawShadow3D(ctx, 108, 2, 30, 74, cx, cy, scale);
+            drawBox3D(ctx, 108, -4, 2, 26, 12, 70, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            drawBox3D(ctx, 108, -11, 2, 10, 6, 34, { top: '#f8fafc', front: '#cbd5e1', side: '#94a3b8' }, cx, cy, scale);
+            const rlLbl = project3D(108, -18, 2, cx, cy, scale);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 8.5px sans-serif'; ctx.fillText('R_L=125Ω', rlLbl.x, rlLbl.y);
+
+            drawShadow3D(ctx, 162, 2, 42, 76, cx, cy, scale);
+            drawBox3D(ctx, 162, -6, 2, 38, 16, 72, { top: '#0f172a', front: '#020617', side: '#020617' }, cx, cy, scale, '#10b981');
+            const lcdV0 = drawBox3D(ctx, 162, -14.5, 2, 32, 1.2, 24, { top: '#022c1e', front: '#022c1e', side: '#022c1e' }, cx, cy, scale, '#00ff88');
+            ctx.fillStyle = '#00ff88'; ctx.font = `bold ${Math.max(8, Math.round(9.5 * lcdV0.f))}px monospace`;
+            ctx.fillText('V₀:' + physics.V0.toFixed(2) + 'V', lcdV0.x, lcdV0.y + 3);
+        }
+
+        function drawWire3D(ctx, p1, p2, col, arcH, cx, cy, scale) {
+            const s1 = project3D(p1.x, p1.y, p1.z, cx, cy, scale);
+            const s2 = project3D(p2.x, p2.y, p2.z, cx, cy, scale);
+            const sm = project3D((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - arcH, (p1.z + p2.z) / 2, cx, cy, scale);
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = col; ctx.lineWidth = 3.2 * ((s1.f + s2.f) / 2);
+            ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.quadraticCurveTo(sm.x, sm.y, s2.x, s2.y); ctx.stroke();
+            ctx.restore();
+        }
+        function renderAll() {
+            const canvas = document.getElementById('scene3d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const isMobile = canvas.width < 520;
+            const cx = canvas.width / 2 + panX;
+            const cy = canvas.height / 2 + (isMobile ? 12 : 20) + panY;
+            const baseScale = Math.min(canvas.width / (isMobile ? 415 : 445), canvas.height / (isMobile ? 255 : 270));
+            const scale = baseScale * zoomLevel;
+
+            const physics = calcTPadPhysics();
+            document.getElementById('disp-vi').textContent = physics.Vi.toFixed(2) + ' V';
+            document.getElementById('disp-i').textContent  = physics.I_mA.toFixed(1) + ' mA';
+            document.getElementById('disp-vo').textContent = physics.V0.toFixed(2) + ' V';
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawBox3D(ctx, 0, 14, 0, 415, 14, 175, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale, '#334155');
+            drawBox3D(ctx, 0, 6.5, 0, 410, 2, 170, { top: '#273549', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+
+            drawInstruments3D(ctx, cx, cy, scale, physics);
+            drawGriffinGeorgeBox3D(ctx, -52, -28, 52, 26, 'r₁', 'r1', true,  cx, cy, scale);
+            drawGriffinGeorgeBox3D(ctx, 38,  -28, 52, 26, 'r₂', 'r2', true,  cx, cy, scale);
+            drawGriffinGeorgeBox3D(ctx, -7,  21,  52, 28, 'R',  'R',  false, cx, cy, scale);
+
+            requiredWires.forEach(w => {
+                if (!w.done) return;
+                if (w.dualGround) {
+                    drawWire3D(ctx, sockets3D.R_bot, sockets3D.rl_bot, '#94a3b8', w.arc, cx, cy, scale);
+                    drawWire3D(ctx, sockets3D.rl_bot, sockets3D.v0_neg, '#94a3b8', w.arc, cx, cy, scale);
+                } else {
+                    drawWire3D(ctx, sockets3D[w.a], sockets3D[w.b], w.col, w.arc, cx, cy, scale);
+                }
+            });
+
+            screenSockets = new Array();
+            const nextW = requiredWires.find(w => !w.done);
+            Object.entries(sockets3D).forEach(([id, pos]) => {
+                const p = project3D(pos.x, pos.y, pos.z, cx, cy, scale);
+                screenSockets.push({ id, x: p.x, y: p.y });
+                const hi = nextW && (nextW.a === id || nextW.b === id);
+                const rad = (isMobile ? (hi ? 7.5 : 5.2) : (hi ? 6.5 : 4.6)) * p.f;
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+
+                let fillCol = '#94a3b8';
+                if (hi) fillCol = '#facc15';
+                else if (pos.type === 'red') fillCol = '#ef4444';
+                else if (pos.type === 'blue') fillCol = '#38bdf8';
+
+                ctx.fillStyle = fillCol; ctx.fill();
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = hi ? 2 : 1.2; ctx.stroke();
+            });
+
+            if (dragMode === 'wire' && activeSocket) {
+                const st = screenSockets.find(s => s.id === activeSocket);
+                if (st) {
+                    ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(pointerPos.x, pointerPos.y);
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.setLineDash(new Array(6, 4)); ctx.stroke(); ctx.setLineDash(new Array());
+                }
+            }
+
+            requestAnimationFrame(renderAll);
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>

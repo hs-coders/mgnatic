@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مختبر التخلف المغناطيسي 3D</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #070b14; color: #f8fafc; margin: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; }
+        .container { max-width: 1020px; width: 100%; background: #111827; padding: 10px; border-radius: 14px; border: 1px solid #1f2937; box-shadow: 0 12px 30px rgba(0,0,0,0.65); }
+        .main-stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; margin-bottom: 10px; }
+        @media (max-width: 768px) { .main-stage { grid-template-columns: 1fr; } }
+        .lab-3d-wrapper { position: relative; width: 100%; height: 390px; background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 85%); border: 1.5px solid #334155; border-radius: 12px; overflow: hidden; touch-action: none; }
+        canvas#scene3d { width: 100%; height: 100%; display: block; }
+        .guide-overlay { position: absolute; bottom: 8px; left: 8px; right: 8px; background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(4px); border: 1px solid #38bdf8; border-radius: 9px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .guide-text { font-size: 11.5px; color: #e2e8f0; line-height: 1.35; flex: 1; }
+        .guide-text b { color: #38bdf8; }
+        .guide-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .btn-auto { background: linear-gradient(180deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 7px; padding: 8px 11px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-rewire { background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 7px; padding: 8px 11px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .rotate-hint { position: absolute; top: 8px; right: 8px; left: 8px; text-align: center; font-size: 10.5px; color: #cbd5e1; background: rgba(15, 23, 42, 0.78); padding: 4px 8px; border-radius: 6px; border: 1px solid #334155; pointer-events: none; }
+        .scope-panel { background: #0b1120; border: 1.5px solid #334155; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 390px; }
+        .scope-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #1e293b; font-size: 12px; font-weight: bold; color: #34d399; }
+        .scope-header span.tag { background: #064e3b; color: #6ee7b7; padding: 2px 8px; border-radius: 5px; font-size: 10.5px; direction: ltr; }
+        canvas#bigScopeCanvas { width: 100%; height: 100%; max-width: 330px; max-height: 320px; background: #02120a; border: 2px solid #1e293b; border-radius: 10px; box-shadow: inset 0 0 22px rgba(0, 255, 136, 0.2); }
+        .current-control { background: #0f172a; padding: 10px 14px; border-radius: 10px; border: 1px solid #1e293b; display: flex; flex-direction: column; gap: 6px; }
+        .current-control label { display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1; font-weight: bold; }
+        .current-control span.val { color: #38bdf8; font-size: 14px; direction: ltr; }
+        input[type="range"] { width: 100%; height: 30px; margin: 0; accent-color: #38bdf8; cursor: pointer; }
+        @media (max-width: 520px) {
+            body { padding: 4px; }
+            .container { padding: 6px; border-radius: 12px; }
+            .lab-3d-wrapper { height: 310px; }
+            .scope-panel { height: 270px; padding: 8px; }
+            .guide-overlay { flex-direction: column; align-items: stretch; padding: 6px 8px; gap: 6px; }
+            .guide-text { font-size: 11px; text-align: center; }
+            .guide-btns { width: 100%; }
+            .btn-auto, .btn-rewire { flex: 1; padding: 8px 6px; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-stage">
+            <div class="lab-3d-wrapper" id="touch-area">
+                <span class="rotate-hint">اسحب من مقبس لآخر للتوصيل • اسحب الفراغ للتدوير 3D</span>
+                <canvas id="scene3d"></canvas>
+                <div class="guide-overlay">
+                    <div class="guide-text" id="guide-msg"><b>المهمة (0/8):</b> اسحب من القطب الأحمر للمعدّلة إلى مدخل 10A في الأفومتر.</div>
+                    <div class="guide-btns">
+                        <button class="btn-rewire" id="rewire-btn">إعادة التوصيل</button>
+                        <button class="btn-auto" id="auto-wire-btn">توصيل تلقائي</button>
+                    </div>
+                </div>
+            </div>
+            <div class="scope-panel">
+                <div class="scope-header">
+                    <span>شاشة راسم الإشارة (B - H)</span>
+                    <span class="tag">وضع X-Y (تكبير X)</span>
+                </div>
+                <canvas id="bigScopeCanvas" width="330" height="310"></canvas>
+            </div>
+        </div>
+        <div class="current-control">
+            <label><span>التحكم بشدة التيار المتناوب (I₁):</span><span class="val" id="i1-val">0.00 A</span></label>
+<input type="range" id="i1-slider" min="0" max="1.0" step="0.05" value="0">        </div>
+    </div>
+    <script>
+        let currentI1 = 0;
+        let phase = 0;
+
+        let rotY = 0.24, rotX = 0.45;
+        let dragMode = 'none';
+        let lastX = 0, lastY = 0;
+        let activeSocket = null;
+        let pointerPos = { x: 0, y: 0 };
+        let screenSockets = new Array();
+
+        const sockets3D = {
+            ac_red:   { x: 142,  y: -14, z: -12, type: 'red' },
+            ac_black: { x: 142,  y: -14, z: 12,  type: 'black' },
+            i1_in:    { x: 102,  y: -4,  z: -32, type: 'red' },
+            i1_out:   { x: 78,   y: -4,  z: -32, type: 'red' },
+
+            r1_r:     { x: 108,  y: -4,  z: 55,  type: 'green' },
+            r1_coil:  { x: 74,   y: -4,  z: 48,  type: 'black' },
+            r1_osc:   { x: 74,   y: -4,  z: 62,  type: 'red' },
+
+            n1_top:   { x: 24,   y: -18, z: -26, type: 'red' },
+            n1_bot:   { x: 24,   y: -18, z: 26,  type: 'black' },
+            n2_top:   { x: -24,  y: -18, z: -26, type: 'blue' },
+            n2_bot:   { x: -24,  y: -18, z: 26,  type: 'green' },
+
+            rc_in:    { x: -72,  y: -4,  z: -56, type: 'blue' },
+            rc_out:   { x: -108, y: -4,  z: -56, type: 'blue' },
+            rc_gnd:   { x: -90,  y: -4,  z: -43, type: 'green' },
+
+            osc_x_ch: { x: -136, y: -2,  z: 24,  type: 'red' },
+            osc_y_ch: { x: -136, y: -2,  z: 0,   type: 'black' }
+        };
+
+        const requiredWires = new Array(
+            { id: 1, a: 'ac_red',   b: 'i1_in',    col: '#ef4444', arc: 20, done: false, hint: "1. اسحب من القطب الأحمر للمعدّلة إلى مدخل 10A في الأفومتر." },
+            { id: 2, a: 'i1_out',   b: 'n1_top',   col: '#ef4444', arc: 22, done: false, hint: "2. كابل تغذية أحمر: اسحب من الأفومتر إلى الملف الابتدائي للمحولة." },
+            { id: 3, a: 'n1_bot',   b: 'r1_coil',  col: '#0f172a', arc: 18, done: false, hint: "3. سلك أسود: اسحب من الابتدائي السفلي إلى المقبس الأسود للمقاومة (R₁)." },
+            { id: 4, a: 'r1_r',     b: 'ac_black', col: '#0f172a', arc: 14, done: false, hint: "4. إغلاق دارة المعدّلة: اسحب من المقاومة (R₁) إلى القطب الأسود للمعدّلة." },
+            { id: 5, a: 'r1_osc',   b: 'osc_x_ch', col: '#ef4444', arc: 28, done: false, dualX: true, hint: "5. كابل الراسم X (أحمر + تأريض أخضر): اسحب من المقبس الأحمر في (R₁) إلى مقبس X في الراسم." },
+            { id: 6, a: 'n2_top',   b: 'rc_in',    col: '#38bdf8', arc: 20, done: false, hint: "6. كابل تغذية أزرق: اسحب من الملف الثانوي إلى دخل قطعة المكثف (R₂C)." },
+            { id: 7, a: 'n2_bot',   b: 'rc_gnd',   col: '#22c55e', arc: 16, done: false, hint: "7. تأريض أخضر: اسحب من الملف الثانوي السفلي إلى المقبس الأخضر في (R₂C)." },
+            { id: 8, a: 'rc_out',   b: 'osc_y_ch', col: '#0f172a', arc: 24, done: false, dualY: true, hint: "8. كابل الراسم Y (أسود من الأزرق + أخضر من الأخضر): اسحب من (R₂C) إلى مقبس Y في الراسم." }
+        );
+
+        function isCircuitComplete() { return requiredWires.every(w => w.done); }
+
+        function updateGuideUI(err) {
+            const msg = document.getElementById('guide-msg');
+            const done = requiredWires.filter(w => w.done).length;
+            if (err) { msg.innerHTML = "<b style='color:#ef4444'>توصيل خاطئ!</b> " + err; return; }
+            if (done === 8) {
+                msg.innerHTML = "<b style='color:#22c55e'>اكتمل التوصيل بنجاح (8/8)!</b> حرك شريط التيار (I₁) لمشاهدة الحلقة في قسم شاشة الراسم.";
+            } else {
+                const next = requiredWires.find(w => !w.done);
+                msg.innerHTML = "<b>المهمة (" + done + "/8):</b> " + next.hint;
+            }
+        }
+
+        const touchArea = document.getElementById('touch-area');
+        touchArea.addEventListener('pointerdown', e => {
+            if (e.target.tagName === 'BUTTON') return;
+            const rect = touchArea.getBoundingClientRect();
+            const px = e.clientX - rect.left, py = e.clientY - rect.top;
+            let nearest = null, minDist = 36;
+            screenSockets.forEach(s => {
+                const d = Math.hypot(s.x - px, s.y - py);
+                if (d < minDist) { minDist = d; nearest = s.id; }
+            });
+            if (nearest) { dragMode = 'wire'; activeSocket = nearest; pointerPos = { x: px, y: py }; }
+            else { dragMode = 'rotate'; lastX = e.clientX; lastY = e.clientY; }
+        });
+
+        window.addEventListener('pointermove', e => {
+            if (dragMode === 'none') return;
+            if (dragMode === 'wire') {
+                const rect = touchArea.getBoundingClientRect();
+                pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            } else if (dragMode === 'rotate') {
+                rotY += (e.clientX - lastX) * 0.009;
+                rotX = Math.max(0.20, Math.min(1.05, rotX + (e.clientY - lastY) * 0.007));
+                lastX = e.clientX; lastY = e.clientY;
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (dragMode === 'wire' && activeSocket) {
+                let target = null, minDist = 38;
+                screenSockets.forEach(s => {
+                    if (s.id !== activeSocket) {
+                        const d = Math.hypot(s.x - pointerPos.x, s.y - pointerPos.y);
+                        if (d < minDist) { minDist = d; target = s.id; }
+                    }
+                });
+                if (target) {
+                    const match = requiredWires.find(w => (w.a === activeSocket && w.b === target) || (w.b === activeSocket && w.a === target));
+                    if (match) { match.done = true; updateGuideUI(null); }
+                    else { updateGuideUI("راجع طرفي التوصيل حسب المهمة المطلوبة."); }
+                }
+            }
+            dragMode = 'none'; activeSocket = null;
+        });
+
+        document.getElementById('auto-wire-btn').addEventListener('click', () => { requiredWires.forEach(w => w.done = true); updateGuideUI(null); });
+        document.getElementById('rewire-btn').addEventListener('click', () => { requiredWires.forEach(w => w.done = false); updateGuideUI(null); });
+        document.getElementById('i1-slider').addEventListener('input', e => {
+            currentI1 = parseFloat(e.target.value);
+            document.getElementById('i1-val').textContent = currentI1.toFixed(2) + ' A';
+        });
+        function project3D(x, y, z, cx, cy, scale) {
+            const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+            const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+            const x1 = x * cosY - z * sinY, z1 = z * cosY + x * sinY;
+            const y2 = y * cosX - z1 * sinX, z2 = z1 * cosX + y * sinX;
+            const f = 570 / (570 + z2);
+            return { x: cx + x1 * scale * f, y: cy + y2 * scale * f, z: z2, f };
+        }
+
+        function drawShadow3D(ctx, x, z, w, d, cx, cy, scale) {
+            const hw = w * 0.56, hd = d * 0.56;
+            const pts = new Array(
+                project3D(x - hw, 6, z - hd, cx, cy, scale), project3D(x + hw, 6, z - hd, cx, cy, scale),
+                project3D(x + hw, 6, z + hd, cx, cy, scale), project3D(x - hw, 6, z + hd, cx, cy, scale)
+            );
+            ctx.beginPath();
+            pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'; ctx.fill();
+        }
+
+        function drawBox3D(ctx, x, y, z, w, h, d, cols, cx, cy, scale, strokeCol) {
+            const hw = w / 2, hh = h / 2, hd = d / 2;
+            const pts = new Array(
+                project3D(x - hw, y - hh, z - hd, cx, cy, scale), project3D(x + hw, y - hh, z - hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z - hd, cx, cy, scale), project3D(x - hw, y + hh, z - hd, cx, cy, scale),
+                project3D(x - hw, y - hh, z + hd, cx, cy, scale), project3D(x + hw, y - hh, z + hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z + hd, cx, cy, scale), project3D(x - hw, y + hh, z + hd, cx, cy, scale)
+            );
+            const faces = new Array(
+                { idx: new Array(4, 5, 6, 7), col: cols.front }, { idx: new Array(0, 1, 2, 3), col: cols.front },
+                { idx: new Array(0, 1, 5, 4), col: cols.top }, { idx: new Array(1, 2, 6, 5), col: cols.side },
+                { idx: new Array(0, 3, 7, 4), col: cols.side }
+            );
+            faces.sort((a, b) => (b.idx.reduce((s, i) => s + pts.at(i).z, 0) - a.idx.reduce((s, i) => s + pts.at(i).z, 0)));
+            faces.forEach(f => {
+                ctx.beginPath();
+                f.idx.forEach((i, k) => {
+                    const p = pts.at(i);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath(); ctx.fillStyle = f.col; ctx.fill();
+                ctx.strokeStyle = strokeCol || 'rgba(15, 23, 42, 0.8)'; ctx.lineWidth = 1; ctx.stroke();
+            });
+            return project3D(x, y - hh, z, cx, cy, scale);
+        }
+
+        function drawRealVariac(ctx, cx, cy, scale, active, i1) {
+            drawShadow3D(ctx, 165, 0, 54, 70, cx, cy, scale);
+            drawBox3D(ctx, 165, -8, 0, 50, 28, 66, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            drawBox3D(ctx, 165, -22.5, 0, 44, 1.5, 60, { top: '#475569', front: '#334155', side: '#1e293b' }, cx, cy, scale);
+
+            const dial = project3D(168, -23.5, 0, cx, cy, scale);
+            const rOuter = 17 * dial.f, rKnob = 12 * dial.f;
+            ctx.beginPath(); ctx.arc(dial.x, dial.y, rOuter, 0, Math.PI * 2);
+            ctx.fillStyle = '#cbd5e1'; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+
+            ctx.beginPath(); ctx.arc(dial.x, dial.y, rKnob, 0, Math.PI * 2);
+            ctx.fillStyle = '#090d16'; ctx.fill(); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.stroke();
+            const kAng = -Math.PI * 0.75 + (i1 / 5.0) * Math.PI * 1.5;
+            ctx.beginPath(); ctx.moveTo(dial.x, dial.y);
+            ctx.lineTo(dial.x + Math.cos(kAng) * rKnob * 0.88, dial.y + Math.sin(kAng) * rKnob * 0.88);
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5; ctx.stroke();
+
+            const led = project3D(148, -24, 20, cx, cy, scale);
+            ctx.beginPath(); ctx.arc(led.x, led.y, 2.5 * led.f, 0, Math.PI * 2);
+            ctx.fillStyle = active ? '#22c55e' : '#334155'; ctx.fill();
+        }
+
+        function drawRealMultimeter(ctx, cx, cy, scale, active, i1) {
+            drawShadow3D(ctx, 90, -54, 48, 66, cx, cy, scale);
+            drawBox3D(ctx, 90, -1, -54, 44, 12, 62, { top: '#eab308', front: '#ca8a04', side: '#854d0e' }, cx, cy, scale);
+            drawBox3D(ctx, 90, -7.2, -54, 38, 1.5, 56, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale);
+            const lcd = drawBox3D(ctx, 90, -8.2, -68, 30, 1, 16, { top: '#84a98c', front: '#52796f', side: '#354f52' }, cx, cy, scale);
+            ctx.fillStyle = '#090d16'; ctx.font = `bold ${Math.max(8, Math.round(9.5 * lcd.f))}px monospace`; ctx.textAlign = 'center';
+            ctx.fillText((active ? i1.toFixed(2) : '0.00') + ' A', lcd.x, lcd.y + 3);
+
+            const sel = project3D(90, -8.5, -50, cx, cy, scale);
+            const sr = 10 * sel.f;
+            ctx.beginPath(); ctx.arc(sel.x, sel.y, sr, 0, Math.PI * 2);
+            ctx.fillStyle = '#334155'; ctx.fill(); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(sel.x - sr * 0.6, sel.y - sr * 0.4); ctx.lineTo(sel.x + sr * 0.6, sel.y + sr * 0.4);
+            ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+        function drawRealTransformer(ctx, cx, cy, scale) {
+            drawShadow3D(ctx, 0, 0, 84, 84, cx, cy, scale);
+            drawBox3D(ctx, 0, -16, 0, 74, 36, 76, { top: '#94a3b8', front: '#64748b', side: '#475569' }, cx, cy, scale);
+            drawBox3D(ctx, 0, -16, 0, 36, 38, 36, { top: '#0f172a', front: '#090d16', side: '#020617' }, cx, cy, scale);
+            const coils = new Array(new Array(24, true), new Array(-24, false));
+            coils.forEach(c => {
+                const x = c.at(0), isP = c.at(1);
+                drawBox3D(ctx, x, -16, 0, 22, 38, 60, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale);
+                const turns = 8, stepZ = 50 / turns;
+                for (let i = 0; i < turns; i++) {
+                    const tz = -25 + 3 + i * stepZ;
+                    const cols = isP ? { top: '#fbbf24', front: '#d97706', side: '#92400e' } : { top: '#f59e0b', front: '#b45309', side: '#78350f' };
+                    drawBox3D(ctx, x, -16, tz, 20, 35, stepZ * 0.82, cols, cx, cy, scale, 'rgba(69, 26, 3, 0.7)');
+                }
+            });
+        }
+
+                // معادلة حلقة التخلف الفيزيائية الواقعية (ملساء تماماً وأعرض أفقياً)
+        // معادلة حلقة التخلف المعايرة: تكتمل عند I1 = 0.5A وتعطي نصف الحجم عند I1 = 0.25A
+        function calcB(H, Hm, isUpper) {
+            if (Hm < 0.01) return 0;
+            const Bs = 1.48;
+            // التوسع الديناميكي للمجال القاسر ونعومة الانحناء بحيث عند 0.25A تكون الحلقة نصف الحجم تماماً
+            const ratio = Math.min(1.35, Hm / 3.2);
+            const Hc = 1.15 * ratio;
+            const a = 0.85 * ratio;
+
+            const u = x => Math.tanh((x - Hc) / a);
+            const v = x => Math.tanh((x + Hc) / a);
+            const diff = (v(Hm) - u(Hm)) / 2;
+
+            const rawB = isUpper
+                ? Bs * (v(H) - diff * (1 + H / Hm))
+                : Bs * (u(H) + diff * (1 - H / Hm));
+
+            // تحجيم الارتفاع الرأسي B ليكون نصف الحجم عند 0.25A وكاملاً عند 0.5A
+            return rawB * Math.min(1.2, Hm / 3.2);
+        }
+
+        function drawHysteresisCurve(ctx, cx, cy, scaleX, scaleY, i1, beamRadius) {
+            // معايرة Hm بحيث: عند i1 = 0.5A يكون Hm = 3.2 (الحجم الكامل)، وعند i1 = 0.25A يكون Hm = 1.6 (نصف الحجم)
+            const Hm = i1 * 6.4;
+            ctx.save();
+            ctx.strokeStyle = '#00ff88'; ctx.shadowColor = '#00ff88'; ctx.shadowBlur = 10; ctx.lineWidth = 2.4;
+            if (i1 === 0) {
+                ctx.fillStyle = '#00ff88'; ctx.beginPath(); ctx.arc(cx, cy, beamRadius, 0, Math.PI * 2); ctx.fill();
+            } else {
+                const steps = 100;
+                ctx.beginPath();
+                for (let i = 0; i <= steps; i++) {
+                    const hv = Hm - (2 * Hm * i) / steps;
+                    const bv = calcB(hv, Hm, true);
+                    i === 0 ? ctx.moveTo(cx + hv * scaleX, cy - bv * scaleY) : ctx.lineTo(cx + hv * scaleX, cy - bv * scaleY);
+                }
+                for (let i = 0; i <= steps; i++) {
+                    const hv = -Hm + (2 * Hm * i) / steps;
+                    const bv = calcB(hv, Hm, false);
+                    ctx.lineTo(cx + hv * scaleX, cy - bv * scaleY);
+                }
+                ctx.closePath(); ctx.stroke();
+
+                const cyc = phase % (Math.PI * 2);
+                const t = cyc < Math.PI ? cyc / Math.PI : (cyc - Math.PI) / Math.PI;
+                const bh = cyc < Math.PI ? Hm * (1 - 2 * t) : -Hm * (1 - 2 * t);
+                const bb = calcB(bh, Hm, cyc < Math.PI);
+                ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx + bh * scaleX, cy - bb * scaleY, beamRadius + 0.5, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawRealOscilloscope(ctx, cx, cy, scale, active, i1) {
+            drawShadow3D(ctx, -165, 0, 68, 92, cx, cy, scale);
+            drawBox3D(ctx, -165, -28, 0, 58, 68, 88, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, cx, cy, scale);
+
+            const bezel = new Array(
+                project3D(-135.8, -58, -40, cx, cy, scale), project3D(-135.8, -58, 40, cx, cy, scale),
+                project3D(-135.8, 3, 40, cx, cy, scale), project3D(-135.8, 3, -40, cx, cy, scale)
+            );
+            ctx.beginPath();
+            bezel.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fillStyle = '#0f172a'; ctx.fill(); ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5; ctx.stroke();
+
+            const crtPts = new Array(
+                project3D(-135.4, -54, -36, cx, cy, scale), project3D(-135.4, -54, 18, cx, cy, scale),
+                project3D(-135.4, -8, 18, cx, cy, scale), project3D(-135.4, -8, -36, cx, cy, scale)
+            );
+            ctx.beginPath();
+            crtPts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fillStyle = '#022c1e'; ctx.fill(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.5; ctx.stroke();
+
+            const crtCenter = project3D(-135.2, -31, -9, cx, cy, scale);
+            const axX1 = project3D(-135.2, -31, -34, cx, cy, scale), axX2 = project3D(-135.2, -31, 16, cx, cy, scale);
+            const axY1 = project3D(-135.2, -52, -9, cx, cy, scale), axY2 = project3D(-135.2, -10, -9, cx, cy, scale);
+            ctx.strokeStyle = '#065f46'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(axX1.x, axX1.y); ctx.lineTo(axX2.x, axX2.y); ctx.moveTo(axY1.x, axY1.y); ctx.lineTo(axY2.x, axY2.y); ctx.stroke();
+
+            drawHysteresisCurve(ctx, crtCenter.x, crtCenter.y, 9.2 * crtCenter.f, 10.2 * crtCenter.f, active ? i1 : 0, 2.2);
+        }
+
+        function drawSingleWire(ctx, p1, p2, col, arcH, cx, cy, scale) {
+            const s1 = project3D(p1.x, p1.y, p1.z, cx, cy, scale);
+            const s2 = project3D(p2.x, p2.y, p2.z, cx, cy, scale);
+            const sm = project3D((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - arcH, (p1.z + p2.z) / 2, cx, cy, scale);
+            const fAvg = (s1.f + s2.f) / 2;
+
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = col; ctx.lineWidth = 3.5 * fAvg;
+            ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.quadraticCurveTo(sm.x, sm.y, s2.x, s2.y); ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawDualScopeCable(ctx, pSignal, pGndStart, pTarget, sigCol, arcH, cx, cy, scale) {
+            const sSig = project3D(pSignal.x, pSignal.y, pSignal.z, cx, cy, scale);
+            const sGnd = project3D(pGndStart.x, pGndStart.y, pGndStart.z, cx, cy, scale);
+            const sEnd = project3D(pTarget.x, pTarget.y, pTarget.z, cx, cy, scale);
+            const smSig = project3D((pSignal.x + pTarget.x) / 2, Math.min(pSignal.y, pTarget.y) - arcH, (pSignal.z + pTarget.z) / 2, cx, cy, scale);
+            const smGnd = project3D((pGndStart.x + pTarget.x) / 2, Math.min(pGndStart.y, pTarget.y) - arcH + 3, (pGndStart.z + pTarget.z) / 2 + 2, cx, cy, scale);
+            const fAvg = (sSig.f + sEnd.f) / 2;
+
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.6 * fAvg;
+            ctx.beginPath(); ctx.moveTo(sGnd.x, sGnd.y + 1.5); ctx.quadraticCurveTo(smGnd.x, smGnd.y + 1.5, sEnd.x, sEnd.y + 2); ctx.stroke();
+
+            ctx.strokeStyle = sigCol; ctx.lineWidth = 2.8 * fAvg;
+            ctx.beginPath(); ctx.moveTo(sSig.x, sSig.y - 1); ctx.quadraticCurveTo(smSig.x, smSig.y - 1, sEnd.x, sEnd.y - 1.5); ctx.stroke();
+            ctx.restore();
+        }
+        function renderBigScope(active, i1) {
+            const canvas = document.getElementById('bigScopeCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const cx = w / 2, cy = h / 2;
+            const step = 31;
+
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.strokeStyle = '#0d3b26'; ctx.lineWidth = 1;
+            for (let x = 0; x <= w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+            for (let y = 0; y <= h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+            ctx.strokeStyle = '#196f48'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+
+            ctx.fillStyle = '#34d399'; ctx.font = 'bold 12px sans-serif';
+            ctx.fillText('B (Y)', cx + 8, 16);
+            ctx.fillText('H (X)', w - 38, cy - 8);
+
+            drawHysteresisCurve(ctx, cx, cy, 41, 80, active ? i1 : 0, 3.8);
+        }
+
+        function renderAll() {
+            const canvas = document.getElementById('scene3d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const isMobile = canvas.width < 520;
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2 + (isMobile ? 6 : 16);
+            const scale = Math.min(canvas.width / (isMobile ? 415 : 445), canvas.height / (isMobile ? 255 : 270));
+            const active = isCircuitComplete();
+
+            if (active && currentI1 > 0) phase += 0.07;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawBox3D(ctx, 0, 14, 0, 405, 14, 180, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale, '#334155');
+            drawBox3D(ctx, 0, 6.5, 0, 400, 2, 175, { top: '#273549', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+
+            drawRealVariac(ctx, cx, cy, scale, active, currentI1);
+            drawRealMultimeter(ctx, cx, cy, scale, active, currentI1);
+            drawRealTransformer(ctx, cx, cy, scale);
+
+            drawShadow3D(ctx, 90, 55, 56, 34, cx, cy, scale);
+            drawBox3D(ctx, 90, 1, 55, 54, 10, 32, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            drawBox3D(ctx, 91, -6, 55, 24, 7, 9, { top: '#f8fafc', front: '#cbd5e1', side: '#94a3b8' }, cx, cy, scale);
+            const r1Lbl = project3D(91, -11, 55, cx, cy, scale);
+            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('R₁', r1Lbl.x, r1Lbl.y);
+
+            drawShadow3D(ctx, -90, -50, 58, 30, cx, cy, scale);
+            drawBox3D(ctx, -90, 1, -50, 56, 10, 28, { top: '#0369a1', front: '#075985', side: '#0c4a6e' }, cx, cy, scale);
+            drawBox3D(ctx, -98, -7, -53, 12, 11, 12, { top: '#cbd5e1', front: '#2563eb', side: '#1d4ed8' }, cx, cy, scale);
+            drawBox3D(ctx, -80, -5, -53, 14, 5, 6, { top: '#fde68a', front: '#d97706', side: '#92400e' }, cx, cy, scale);
+            const rcLbl = project3D(-90, -13, -53, cx, cy, scale);
+            ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('R₂C', rcLbl.x, rcLbl.y);
+
+            drawRealOscilloscope(ctx, cx, cy, scale, active, currentI1);
+
+            requiredWires.forEach(w => {
+                if (!w.done) return;
+                if (w.dualX) {
+                    drawDualScopeCable(ctx, sockets3D.r1_osc, sockets3D.r1_coil, sockets3D.osc_x_ch, '#ef4444', w.arc, cx, cy, scale);
+                } else if (w.dualY) {
+                    drawDualScopeCable(ctx, sockets3D.rc_out, sockets3D.rc_gnd, sockets3D.osc_y_ch, '#0f172a', w.arc, cx, cy, scale);
+                } else {
+                    drawSingleWire(ctx, sockets3D[w.a], sockets3D[w.b], w.col, w.arc, cx, cy, scale);
+                }
+            });
+
+            screenSockets = new Array();
+            const nextW = requiredWires.find(w => !w.done);
+            Object.entries(sockets3D).forEach(([id, pos]) => {
+                const p = project3D(pos.x, pos.y, pos.z, cx, cy, scale);
+                screenSockets.push({ id, x: p.x, y: p.y });
+                const hi = nextW && (nextW.a === id || nextW.b === id);
+                const rad = (isMobile ? (hi ? 7.5 : 5.5) : (hi ? 6.5 : 4.8)) * p.f;
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+
+                let fillCol = '#090d16';
+                if (hi) fillCol = '#facc15';
+                else if (pos.type === 'red') fillCol = '#ef4444';
+                else if (pos.type === 'blue') fillCol = '#38bdf8';
+                else if (pos.type === 'amber') fillCol = '#f59e0b';
+                else if (pos.type === 'green') fillCol = '#22c55e';
+
+                ctx.fillStyle = fillCol; ctx.fill();
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = hi ? 2 : 1.3; ctx.stroke();
+            });
+
+            if (dragMode === 'wire' && activeSocket) {
+                const st = screenSockets.find(s => s.id === activeSocket);
+                if (st) {
+                    ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(pointerPos.x, pointerPos.y);
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.setLineDash(new Array(6, 4)); ctx.stroke(); ctx.setLineDash(new Array());
+                }
+            }
+
+            renderBigScope(active, currentI1);
+            requestAnimationFrame(renderAll);
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>

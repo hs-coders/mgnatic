@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مختبر تجربة قوة لابلاس 3D</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #070b14; color: #f8fafc; margin: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; }
+        .container { max-width: 1040px; width: 100%; background: #111827; padding: 10px; border-radius: 14px; border: 1px solid #1f2937; box-shadow: 0 12px 30px rgba(0,0,0,0.65); }
+        
+        .main-stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; align-items: stretch; }
+        @media (max-width: 768px) { .main-stage { grid-template-columns: 1fr; } }
+        
+        .lab-column { display: flex; flex-direction: column; gap: 8px; }
+        .lab-3d-wrapper { position: relative; width: 100%; height: 335px; background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 85%); border: 1.5px solid #334155; border-radius: 12px; overflow: hidden; touch-action: none; }
+        canvas#scene3d { width: 100%; height: 100%; display: block; }
+        .rotate-hint { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #94a3b8; background: rgba(15, 23, 42, 0.6); padding: 3px 8px; border-radius: 5px; pointer-events: none; }
+        .btn-reset-view { position: absolute; top: 6px; left: 8px; background: rgba(30, 41, 59, 0.85); color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer; }
+        
+        .controls-bar { background: #0f172a; padding: 9px 12px; border-radius: 10px; border: 1px solid #1e293b; display: flex; align-items: center; gap: 12px; }
+        .slider-group { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+        .slider-group label { display: flex; justify-content: space-between; font-size: 12.5px; color: #cbd5e1; font-weight: bold; }
+        .slider-group span.val { color: #38bdf8; font-size: 13.5px; direction: ltr; }
+        input[type="range"] { width: 100%; height: 26px; margin: 0; accent-color: #38bdf8; cursor: pointer; }
+        .btn-zero-main { background: linear-gradient(180deg, #f59e0b, #d97706); color: #090d16; border: none; border-radius: 8px; padding: 9px 14px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+
+        .guide-bar { background: #0f172a; border: 1px solid #1e293b; border-right: 3px solid #38bdf8; border-radius: 9px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .guide-text { font-size: 11.5px; color: #e2e8f0; line-height: 1.35; flex: 1; }
+        .guide-text b { color: #38bdf8; }
+        .guide-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .btn-auto { background: linear-gradient(180deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 7px; padding: 7px 10px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-rewire { background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 7px; padding: 7px 10px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+
+        .scale-panel { background: #0b1120; border: 1.5px solid #334155; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; }
+        .scale-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #1e293b; font-size: 12px; font-weight: bold; color: #34d399; }
+        .scale-header span.tag { background: #064e3b; color: #6ee7b7; padding: 2px 8px; border-radius: 5px; font-size: 10.5px; direction: ltr; }
+        canvas#scaleScreenCanvas { width: 100%; height: 100%; max-width: 320px; max-height: 315px; background: #020617; border: 2px solid #1e293b; border-radius: 10px; }
+        .readout-strip { width: 100%; display: flex; justify-content: space-around; align-items: center; background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 8px; margin-top: 6px; font-size: 11.5px; font-family: monospace; direction: ltr; }
+        .readout-strip span b { color: #38bdf8; }
+
+        @media (max-width: 600px) {
+            body { padding: 4px; }
+            .container { padding: 6px; border-radius: 12px; }
+            .lab-3d-wrapper { height: 270px; }
+            .scale-panel { min-height: 300px; padding: 8px; }
+            .guide-bar { flex-direction: column; align-items: stretch; padding: 6px 8px; gap: 6px; }
+            .guide-text { font-size: 11px; text-align: center; }
+            .guide-btns { width: 100%; }
+            .btn-auto, .btn-rewire { flex: 1; padding: 8px 6px; text-align: center; }
+            .controls-bar { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-stage">
+            <div class="lab-column">
+                <div class="lab-3d-wrapper" id="touch-area">
+                    <span class="rotate-hint">إصبع للتدوير • إصبعان للتكبير والتحريك</span>
+                    <button class="btn-reset-view" id="reset-view-btn" title="إعادة ضبط الرؤية">↺ وسط</button>
+                    <canvas id="scene3d"></canvas>
+                </div>
+
+                <div class="controls-bar">
+                    <div class="slider-group">
+                        <label><span>شدة التيار الكهربائي I (A):</span><span class="val" id="cur-val">0.0 A</span></label>
+                        <input type="range" id="cur-slider" min="0" max="4.0" step="0.5" value="0">
+                    </div>
+                    <button class="btn-zero-main" id="zero-btn">تصفير الميزان (ZERO)</button>
+                </div>
+
+                <div class="guide-bar">
+                    <div class="guide-text" id="guide-msg"><b>المهمة (0/2):</b> اسحب سلكاً أحمر من القطب الموجب (+) لمغذي الأمبير إلى شريحة السلك الناقل.</div>
+                    <div class="guide-btns">
+                        <button class="btn-rewire" id="rewire-btn">إعادة التوصيل</button>
+                        <button class="btn-auto" id="auto-wire-btn">توصيل تلقائي</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="scale-panel">
+                <div class="scale-header">
+                    <span>الميزان الحساس وقوة لابلاس</span>
+                    <span class="tag">F = I · L · B | Δm = F / g</span>
+                </div>
+                <canvas id="scaleScreenCanvas" width="320" height="315"></canvas>
+                <div class="readout-strip">
+                    <span>m₀ = <b id="read-m0">0.1850</b> kg</span>
+                    <span>Δm = <b id="read-dm">0.0000</b> kg</span>
+                    <span>F = <b id="read-f">0.000</b> N</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // الثوابت الفيزيائية المخبرية لتجربة قوة لابلاس
+        const g_accel = 9.81;        // تسارع الجاذبية الأرضية (m/s^2)
+        const L_wire = 0.040;        // طول السلك الناقل داخل الحقل المغناطيسي (4 cm = 0.04 m)
+        const B_magnet = 0.0981;     // شدة الحقل المغناطيسي للمغناطيس الدائم (~0.1 T)
+        const rawMagnetMass = 0.1850; // كتلة المغناطيس الحقيقية بالكيلوغرام (185.0 g)
+
+        let tareOffset = 0;          // إزاحة التصفير عند الضغط على زر ZERO
+        let currentI = 0.0;          // شدة التيار بالأمبير (0 إلى 4.0 A)
+
+        let rotY = -0.18, rotX = 0.42;
+        let zoomLevel = 1.0;
+        let panX = 0, panY = 0;
+
+        let dragMode = 'none';
+        let lastX = 0, lastY = 0;
+        let activeSocket = null;
+        let pointerPos = { x: 0, y: 0 };
+        let screenSockets = new Array();
+
+        let pointers = new Map();
+        let initialPinchDist = null;
+        let initialZoom = 1.0;
+        let lastPinchCenter = null;
+
+        // مواقع المقابس ثلاثية الأبعاد
+        const sockets3D = {
+            // مغذي الأمبير (يمين)
+            amp_pos:   { x: 138, y: -14, z: -12, type: 'red' },
+            amp_neg:   { x: 138, y: -14, z: 16,  type: 'black' },
+
+            // شريحة السلك الناقل المعلقة على جهاز التعليق
+            strip_pos: { x: -12, y: -62, z: -4, type: 'red' },
+            strip_neg: { x: 12,  y: -62, z: -4, type: 'black' }
+
+        };
+
+        const requiredWires = new Array(
+            { id: 1, a: 'amp_pos', b: 'strip_pos', col: '#ef4444', arc: 24, done: false, hint: "1. اسحب سلكاً أحمر من القطب الموجب (+) لمغذي الأمبير إلى شريحة السلك الناقل." },
+            { id: 2, a: 'amp_neg', b: 'strip_neg', col: '#0f172a', arc: 18, done: false, hint: "2. اسحب سلكاً أسود من القطب السالب (-) لمغذي الأمبير إلى الطرف الثاني للشريحة." }
+        );
+
+        function isCircuitComplete() { return requiredWires.every(w => w.done); }
+
+        function updateGuideUI(err) {
+            const msg = document.getElementById('guide-msg');
+            const done = requiredWires.filter(w => w.done).length;
+            if (err) { msg.innerHTML = "<b style='color:#ef4444'>توصيل خاطئ!</b> " + err; return; }
+            if (done === 2) {
+                msg.innerHTML = "<b style='color:#22c55e'>اكتمل التوصيل (2/2)!</b> اضغط (ZERO) لتصفير الميزان، ثم مرر التيار I (1A إلى 4A) واقرأ m(kg).";
+            } else {
+                const next = requiredWires.find(w => !w.done);
+                msg.innerHTML = "<b>المهمة (" + done + "/2):</b> " + next.hint;
+            }
+        }
+        const touchArea = document.getElementById('touch-area');
+        touchArea.addEventListener('contextmenu', e => e.preventDefault());
+
+        touchArea.addEventListener('pointerdown', e => {
+            if (e.target.tagName === 'BUTTON') return;
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (pointers.size === 2) {
+                dragMode = 'pinch_pan';
+                activeSocket = null;
+                const pts = Array.from(pointers.values());
+                initialPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                initialZoom = zoomLevel;
+                lastPinchCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+                return;
+            }
+            if (e.button === 2) {
+                dragMode = 'pan_mouse';
+                lastX = e.clientX;
+                lastY = e.clientY;
+                return;
+            }
+
+            const rect = touchArea.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            let nearest = null;
+            let minDist = 38;
+            screenSockets.forEach(s => {
+                const d = Math.hypot(s.x - px, s.y - py);
+                if (d < minDist) { minDist = d; nearest = s.id; }
+            });
+            if (nearest) {
+                dragMode = 'wire';
+                activeSocket = nearest;
+                pointerPos = { x: px, y: py };
+            } else {
+                dragMode = 'rotate';
+                lastX = e.clientX;
+                lastY = e.clientY;
+            }
+        });
+
+        window.addEventListener('pointermove', e => {
+            if (pointers.has(e.pointerId)) {
+                pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }
+
+            if (dragMode === 'pinch_pan' && pointers.size === 2) {
+                const pts = Array.from(pointers.values());
+                const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                if (initialPinchDist > 0) {
+                    zoomLevel = Math.max(0.6, Math.min(2.6, initialZoom * (curDist / initialPinchDist)));
+                }
+                const curCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+                if (lastPinchCenter) {
+                    panX += curCenter.x - lastPinchCenter.x;
+                    panY += curCenter.y - lastPinchCenter.y;
+                }
+                lastPinchCenter = curCenter;
+                return;
+            }
+            if (dragMode === 'pan_mouse') {
+                panX += e.clientX - lastX;
+                panY += e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                return;
+            }
+            if (dragMode === 'wire') {
+                const rect = touchArea.getBoundingClientRect();
+                pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            } else if (dragMode === 'rotate' && pointers.size === 1) {
+                rotY += (e.clientX - lastX) * 0.009;
+                rotX = Math.max(0.18, Math.min(1.05, rotX + (e.clientY - lastY) * 0.007));
+                lastX = e.clientX;
+                lastY = e.clientY;
+            }
+        });
+
+        function handlePointerEnd(e) {
+            pointers.delete(e.pointerId);
+            if (pointers.size < 2) {
+                initialPinchDist = null;
+                lastPinchCenter = null;
+            }
+            if (dragMode === 'wire' && activeSocket) {
+                let target = null;
+                let minDist = 40;
+                screenSockets.forEach(s => {
+                    if (s.id !== activeSocket) {
+                        const d = Math.hypot(s.x - pointerPos.x, s.y - pointerPos.y);
+                        if (d < minDist) { minDist = d; target = s.id; }
+                    }
+                });
+                if (target) {
+                    const match = requiredWires.find(w => (w.a === activeSocket && w.b === target) || (w.b === activeSocket && w.a === target));
+                    if (match) { match.done = true; updateGuideUI(null); }
+                    else { updateGuideUI("وصل الموجب بالأحمر والسالب بالأسود."); }
+                }
+            }
+            if (pointers.size === 0) {
+                dragMode = 'none';
+                activeSocket = null;
+            }
+        }
+
+        window.addEventListener('pointerup', handlePointerEnd);
+        window.addEventListener('pointercancel', handlePointerEnd);
+        touchArea.addEventListener('wheel', e => {
+            e.preventDefault();
+            zoomLevel = Math.max(0.6, Math.min(2.6, zoomLevel - e.deltaY * 0.001));
+        }, { passive: false });
+
+        document.getElementById('reset-view-btn').addEventListener('click', () => {
+            zoomLevel = 1.0; panX = 0; panY = 0; rotY = -0.18; rotX = 0.42;
+        });
+        document.getElementById('auto-wire-btn').addEventListener('click', () => {
+            requiredWires.forEach(w => w.done = true); updateGuideUI(null);
+        });
+        document.getElementById('rewire-btn').addEventListener('click', () => {
+            requiredWires.forEach(w => w.done = false); updateGuideUI(null);
+        });
+        document.getElementById('cur-slider').addEventListener('input', e => {
+            currentI = parseFloat(e.target.value);
+            document.getElementById('cur-val').textContent = currentI.toFixed(1) + ' A';
+        });
+        document.getElementById('zero-btn').addEventListener('click', () => {
+            const { m_total } = calcLaplacePhysics();
+            tareOffset = m_total;
+        });
+        function calcLaplacePhysics() {
+            const activeI = isCircuitComplete() ? currentI : 0;
+            const F_laplace = activeI * L_wire * B_magnet; // بالنيوتن (N)
+            const delta_m = F_laplace / g_accel;           // بالكيلوغرام (kg)
+            const m_total = rawMagnetMass + delta_m;       // الكتلة الكلية الفعلية
+            const m_display = m_total - tareOffset;        // القراءة المعروضة على الميزان بعد التصفير
+            const m0_display = rawMagnetMass - tareOffset; // قيمة m0 المسجلة قبل تمرير التيار
+            return { activeI, F_laplace, delta_m, m_total, m_display, m0_display };
+        }
+
+        function project3D(x, y, z, cx, cy, scale) {
+            const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+            const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+            const x1 = x * cosY - z * sinY, z1 = z * cosY + x * sinY;
+            const y2 = y * cosX - z1 * sinX, z2 = z1 * cosX + y * sinX;
+            const f = 570 / (570 + z2);
+            return { x: cx + x1 * scale * f, y: cy + y2 * scale * f, z: z2, f };
+        }
+
+        function drawShadow3D(ctx, x, z, w, d, cx, cy, scale) {
+            const hw = w * 0.56, hd = d * 0.56;
+            const pts = new Array(
+                project3D(x - hw, 6, z - hd, cx, cy, scale), project3D(x + hw, 6, z - hd, cx, cy, scale),
+                project3D(x + hw, 6, z + hd, cx, cy, scale), project3D(x - hw, 6, z + hd, cx, cy, scale)
+            );
+            ctx.beginPath();
+            pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'; ctx.fill();
+        }
+
+        function drawBox3D(ctx, x, y, z, w, h, d, cols, cx, cy, scale, strokeCol) {
+            const hw = w / 2, hh = h / 2, hd = d / 2;
+            const pts = new Array(
+                project3D(x - hw, y - hh, z - hd, cx, cy, scale), project3D(x + hw, y - hh, z - hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z - hd, cx, cy, scale), project3D(x - hw, y + hh, z - hd, cx, cy, scale),
+                project3D(x - hw, y - hh, z + hd, cx, cy, scale), project3D(x + hw, y - hh, z + hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z + hd, cx, cy, scale), project3D(x - hw, y + hh, z + hd, cx, cy, scale)
+            );
+            const faces = new Array(
+                { idx: new Array(4, 5, 6, 7), col: cols.front }, { idx: new Array(0, 1, 2, 3), col: cols.front },
+                { idx: new Array(0, 1, 5, 4), col: cols.top }, { idx: new Array(1, 2, 6, 5), col: cols.side },
+                { idx: new Array(0, 3, 7, 4), col: cols.side }
+            );
+            faces.sort((a, b) => (b.idx.reduce((s, i) => s + pts.at(i).z, 0) - a.idx.reduce((s, i) => s + pts.at(i).z, 0)));
+            faces.forEach(f => {
+                ctx.beginPath();
+                f.idx.forEach((i, k) => {
+                    const p = pts.at(i);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath(); ctx.fillStyle = f.col; ctx.fill();
+                ctx.strokeStyle = strokeCol || 'rgba(15, 23, 42, 0.8)'; ctx.lineWidth = 1; ctx.stroke();
+            });
+            return project3D(x, y - hh, z, cx, cy, scale);
+        }
+
+        // 1. مغذي الأمبير (يمين)
+        function drawAmpereSupply3D(ctx, cx, cy, scale, activeI) {
+            drawShadow3D(ctx, 152, 2, 72, 66, cx, cy, scale);
+            drawBox3D(ctx, 152, -14, 2, 66, 36, 60, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            const lbl = project3D(152, -34, -18, cx, cy, scale);
+            ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('مغذي أمبير (DC)', lbl.x, lbl.y);
+
+            const lcd = drawBox3D(ctx, 152, -32.5, -2, 46, 1.5, 16, { top: '#020617', front: '#020617', side: '#020617' }, cx, cy, scale, '#0284c7');
+            ctx.fillStyle = '#7dd3fc'; ctx.font = `bold ${Math.max(8, Math.round(9.5 * lcd.f))}px monospace`;
+            ctx.fillText(activeI.toFixed(1) + ' A', lcd.x, lcd.y + 3);
+
+            // قرص ضبط التيار
+            const knob = project3D(164, -33, 18, cx, cy, scale);
+            const kr = 9 * knob.f;
+            ctx.beginPath(); ctx.arc(knob.x, knob.y, kr, 0, Math.PI * 2);
+            ctx.fillStyle = '#090d16'; ctx.fill(); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.4; ctx.stroke();
+            const ang = -Math.PI * 0.75 + (activeI / 4.0) * Math.PI * 1.5;
+            ctx.beginPath(); ctx.moveTo(knob.x, knob.y);
+            ctx.lineTo(knob.x + Math.cos(ang) * kr * 0.85, knob.y + Math.sin(ang) * kr * 0.85);
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+               // 2. الميزان الحساس بشاشته العمودية المثبتة على حافته وأرقامه الحمراء + المغناطيس
+        function drawScaleAndMagnet3D(ctx, cx, cy, scale, mDisp) {
+            drawShadow3D(ctx, 0, 4, 88, 76, cx, cy, scale);
+            // جسم الميزان الحساس الرئيسي
+            drawBox3D(ctx, 0, -2, 4, 82, 16, 70, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, cx, cy, scale);
+
+            // لوحة الشاشة العمودية المثبتة مباشرة على الحافة الأمامية للميزان
+            drawBox3D(ctx, 0, -17, 36, 62, 16, 6, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale);
+
+            // شاشة القراءة الرقمية بأرقام حمراء ساطعة (Red LED)
+            const lcdMid = project3D(-7, -17, 39.2, cx, cy, scale);
+            ctx.save();
+            ctx.fillStyle = '#190404';
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 1.2 * lcdMid.f;
+            const lw = 38 * lcdMid.f, lh = 11 * lcdMid.f;
+            ctx.fillRect(lcdMid.x - lw / 2, lcdMid.y - lh / 2, lw, lh);
+            ctx.strokeRect(lcdMid.x - lw / 2, lcdMid.y - lh / 2, lw, lh);
+
+            ctx.fillStyle = '#ff2a2a';
+            ctx.shadowColor = '#ef4444';
+            ctx.shadowBlur = 8;
+            ctx.font = `bold ${Math.max(8, Math.round(9.5 * lcdMid.f))}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(mDisp.toFixed(4) + 'kg', lcdMid.x, lcdMid.y);
+            ctx.restore();
+
+            // زر التصفير (ZERO) بجانب الشاشة مباشرة
+            const zBtn = project3D(20, -17, 39.2, cx, cy, scale);
+            ctx.save();
+            ctx.fillStyle = '#f59e0b';
+            const zw = 12 * zBtn.f, zh = 10 * zBtn.f;
+            ctx.fillRect(zBtn.x - zw / 2, zBtn.y - zh / 2, zw, zh);
+            ctx.fillStyle = '#090d16';
+            ctx.font = `bold ${Math.max(6, Math.round(6.5 * zBtn.f))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('ZERO', zBtn.x, zBtn.y);
+            ctx.restore();
+
+            // كفة الميزان الدائرية المعدنية
+            const pan = project3D(0, -11, -4, cx, cy, scale);
+            ctx.beginPath(); ctx.ellipse(pan.x, pan.y, 26 * pan.f, 16 * pan.f, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#e2e8f0'; ctx.fill(); ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5; ctx.stroke();
+
+            // قاعدة المغناطيس حرف U (تمتد على المحور X)
+            drawBox3D(ctx, 0, -14, -4, 42, 5, 16, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            
+            // القطب الشمالي N (يسار) والقطب الجنوبي S (يمين) حول السلك الناقل
+            drawBox3D(ctx, -17, -28, -4, 8, 24, 16, { top: '#ef4444', front: '#dc2626', side: '#991b1b' }, cx, cy, scale);
+            drawBox3D(ctx, 17,  -28, -4, 8, 24, 16, { top: '#3b82f6', front: '#2563eb', side: '#1d4ed8' }, cx, cy, scale);
+
+            const pN = project3D(-17, -41, -4, cx, cy, scale);
+            const pS = project3D(17,  -41, -4, cx, cy, scale);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('N', pN.x, pN.y); ctx.fillText('S', pS.x, pS.y);
+        }
+
+
+       
+               // 3. جهاز التعليق والسلك النحاسي على شكل حرف U (يسار ووسط)
+        function drawSuspensionAndStrip3D(ctx, cx, cy, scale, activeI) {
+            // قاعدة جهاز التعليق على يسار الطاولة
+            drawShadow3D(ctx, -115, 0, 48, 56, cx, cy, scale);
+            drawBox3D(ctx, -115, 1, 0, 44, 10, 52, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+
+            // العمود الرأسي لجهاز التعليق
+            drawBox3D(ctx, -115, -46, 0, 7, 86, 7, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, cx, cy, scale);
+
+            // الذراع الأفقية الممتدة فوق المغناطيس
+            drawBox3D(ctx, -42, -84, 0, 152, 6, 6, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, cx, cy, scale);
+            const hLbl = project3D(-115, -94, 0, cx, cy, scale);
+            ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('جهاز تعليق', hLbl.x, hLbl.y);
+
+            // حامل عازل علوي لتثبيت طرفي السلك (عند X = 26)
+            drawBox3D(ctx, 26, -68, 0, 12, 26, 30, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale);
+
+            // رسم السلك النحاسي على شكل حرف U المعلق بين المقبسين ويمر داخل المغناطيس
+            const pTopRed   = project3D(26, -58, -12, cx, cy, scale);
+            const pCorner1  = project3D(0,  -58, -12, cx, cy, scale);
+            const pBot1     = project3D(0,  -28, -12, cx, cy, scale);
+            const pBot2     = project3D(0,  -28, 4,   cx, cy, scale);
+            const pCorner2  = project3D(0,  -58, 12,  cx, cy, scale);
+            const pTopBlack = project3D(26, -58, 12,  cx, cy, scale);
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = activeI > 0 ? '#fbbf24' : '#d97706';
+            if (activeI > 0) {
+                ctx.shadowColor = '#f59e0b';
+                ctx.shadowBlur = 10;
+            }
+            ctx.lineWidth = 3.6 * pBot1.f;
+
+            ctx.beginPath();
+            ctx.moveTo(pTopRed.x, pTopRed.y);
+            ctx.lineTo(pCorner1.x, pCorner1.y);
+            ctx.lineTo(pBot1.x, pBot1.y);
+            ctx.lineTo(pBot2.x, pBot2.y);
+            ctx.lineTo(pCorner2.x, pCorner2.y);
+            ctx.lineTo(pTopBlack.x, pTopBlack.y);
+            ctx.stroke();
+            ctx.restore();
+
+            // سهم قوة لابلاس المؤثرة عند مرور التيار
+            if (activeI > 0) {
+                const fTop = project3D(0, -28, -4, cx, cy, scale);
+                const fBot = project3D(0, -14, -4, cx, cy, scale);
+                ctx.save();
+                ctx.strokeStyle = '#00ff88'; ctx.fillStyle = '#00ff88'; ctx.lineWidth = 2.4;
+                ctx.beginPath(); ctx.moveTo(fTop.x, fTop.y); ctx.lineTo(fBot.x, fBot.y); ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(fBot.x, fBot.y + 4);
+                ctx.lineTo(fBot.x - 3.5, fBot.y - 2);
+                ctx.lineTo(fBot.x + 3.5, fBot.y - 2);
+                ctx.closePath(); ctx.fill();
+                ctx.fillText('F', fBot.x + 10, fBot.y);
+                ctx.restore();
+            }
+        }
+
+        function drawWire3D(ctx, p1, p2, col, arcH, cx, cy, scale) {
+            const s1 = project3D(p1.x, p1.y, p1.z, cx, cy, scale);
+            const s2 = project3D(p2.x, p2.y, p2.z, cx, cy, scale);
+            const sm = project3D((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - arcH, (p1.z + p2.z) / 2, cx, cy, scale);
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = col; ctx.lineWidth = 3.2 * ((s1.f + s2.f) / 2);
+            ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.quadraticCurveTo(sm.x, sm.y, s2.x, s2.y); ctx.stroke();
+            ctx.restore();
+        }
+
+        // رسم شاشة الميزان الحساس المكبرة والمنحنى الخطي Δm(I)
+        function renderBigScaleScreen() {
+            const canvas = document.getElementById('scaleScreenCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const { activeI, F_laplace, delta_m, m_display, m0_display } = calcLaplacePhysics();
+
+            document.getElementById('read-m0').textContent = m0_display.toFixed(4);
+            document.getElementById('read-dm').textContent = delta_m.toFixed(4);
+            document.getElementById('read-f').textContent = F_laplace.toFixed(4);
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. الجزء العلوي: شاشة الميزان الرقمي الحساس بالكيلوغرام والغرام
+            ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.roundRect(14, 12, w - 28, 108, 10); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'right';
+            ctx.fillText('قراءة الميزان الحساس m (kg):', w - 24, 32);
+
+            // الرقم الكبير للكتلة بالكيلوغرام m (kg)
+            const signStr = m_display < -0.00001 ? '-' : '';
+            const absKg = Math.abs(m_display).toFixed(4);
+            ctx.fillStyle = '#00ff88'; ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(signStr + absKg + ' kg', w / 2, 74);
+
+            ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 13px monospace';
+            ctx.fillText('= ' + (m_display * 1000).toFixed(2) + ' g   |   I = ' + activeI.toFixed(1) + ' A', w / 2, 104);
+
+            // 2. الجزء السفلي: الرسم البياني الخطي لتغير الكتلة Δm(kg) بدلالة التيار I(A)
+            const gx = 46, gy = 140, gw = w - 66, gh = 148;
+            ctx.fillStyle = '#070f1d'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(gx - 32, gy - 8, gw + 42, gh + 32, 8); ctx.fill(); ctx.stroke();
+
+            // محاور الرسم البياني
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + gh);
+            ctx.lineTo(gx + gw, gy + gh);
+            ctx.stroke();
+
+            // تدريجات التيار I (0 إلى 4 A)
+            for (let iVal = 0; iVal <= 4; iVal += 1) {
+                const px = gx + (iVal / 4) * gw;
+                ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+                ctx.fillText(iVal + 'A', px, gy + gh + 14);
+            }
+
+            // تدريجات Δm (0 إلى 0.0020 kg)
+            const maxDm = 0.0020;
+            for (let k = 0; k <= 4; k++) {
+                const dmTick = (k / 4) * maxDm;
+                const py = (gy + gh) - (k / 4) * (gh - 10);
+                ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace'; ctx.textAlign = 'right';
+                ctx.fillText(dmTick.toFixed(4), gx - 4, py + 3);
+            }
+
+            // الخط البياني النظري لقوة لابلاس ونقطة القياس الحالية
+            if (isCircuitComplete()) {
+                const endDm = (4.0 * L_wire * B_magnet) / g_accel;
+                const endPy = (gy + gh) - (endDm / maxDm) * (gh - 10);
+
+                ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2;
+                ctx.beginPath(); ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, endPy); ctx.stroke();
+
+                const curPx = gx + (activeI / 4.0) * gw;
+                const curPy = (gy + gh) - (delta_m / maxDm) * (gh - 10);
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath(); ctx.arc(curPx, curPy, 4.8, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+        function renderAll() {
+            const canvas = document.getElementById('scene3d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const isMobile = canvas.width < 520;
+            const cx = canvas.width / 2 + panX;
+            const cy = canvas.height / 2 + (isMobile ? 16 : 24) + panY;
+            const baseScale = Math.min(canvas.width / (isMobile ? 405 : 435), canvas.height / (isMobile ? 255 : 270));
+            const scale = baseScale * zoomLevel;
+            const { activeI, m_display } = calcLaplacePhysics();
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // طاولة المختبر
+            drawBox3D(ctx, 0, 14, 0, 405, 14, 175, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale, '#334155');
+            drawBox3D(ctx, 0, 6.5, 0, 400, 2, 170, { top: '#273549', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+
+            drawAmpereSupply3D(ctx, cx, cy, scale, activeI);
+            drawScaleAndMagnet3D(ctx, cx, cy, scale, m_display);
+            drawSuspensionAndStrip3D(ctx, cx, cy, scale, activeI);
+
+            // رسم الأسلاك الموصولة
+            requiredWires.forEach(w => {
+                if (w.done) drawWire3D(ctx, sockets3D[w.a], sockets3D[w.b], w.col, w.arc, cx, cy, scale);
+            });
+
+            // رسم المقابس الملونة
+            screenSockets = new Array();
+            const nextW = requiredWires.find(w => !w.done);
+            Object.entries(sockets3D).forEach(([id, pos]) => {
+                const p = project3D(pos.x, pos.y, pos.z, cx, cy, scale);
+                screenSockets.push({ id, x: p.x, y: p.y });
+                const hi = nextW && (nextW.a === id || nextW.b === id);
+                const rad = (isMobile ? (hi ? 7.5 : 5.2) : (hi ? 6.5 : 4.6)) * p.f;
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+
+                let fillCol = '#090d16';
+                if (hi) fillCol = '#facc15';
+                else if (pos.type === 'red') fillCol = '#ef4444';
+
+                ctx.fillStyle = fillCol; ctx.fill();
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = hi ? 2 : 1.2; ctx.stroke();
+            });
+
+            if (dragMode === 'wire' && activeSocket) {
+                const st = screenSockets.find(s => s.id === activeSocket);
+                if (st) {
+                    ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(pointerPos.x, pointerPos.y);
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+                }
+            }
+
+            renderBigScaleScreen();
+            requestAnimationFrame(renderAll);
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>

@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مختبر التحرض الكهرومغناطيسي والمحرك 3D</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #070b14; color: #f8fafc; margin: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; }
+        .container { max-width: 1020px; width: 100%; background: #111827; padding: 10px; border-radius: 14px; border: 1px solid #1f2937; box-shadow: 0 12px 30px rgba(0,0,0,0.65); }
+        .main-stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; margin-bottom: 10px; }
+        @media (max-width: 768px) { .main-stage { grid-template-columns: 1fr; } }
+        .lab-3d-wrapper { position: relative; width: 100%; height: 390px; background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 85%); border: 1.5px solid #334155; border-radius: 12px; overflow: hidden; touch-action: none; }
+        canvas#scene3d { width: 100%; height: 100%; display: block; }
+        .guide-overlay { position: absolute; bottom: 8px; left: 8px; right: 8px; background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(4px); border: 1px solid #38bdf8; border-radius: 9px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .guide-text { font-size: 11.5px; color: #e2e8f0; line-height: 1.35; flex: 1; }
+        .guide-text b { color: #38bdf8; }
+        .guide-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .btn-auto { background: linear-gradient(180deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 7px; padding: 8px 11px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-rewire { background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 7px; padding: 8px 11px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .rotate-hint { position: absolute; top: 8px; right: 8px; left: 8px; text-align: center; font-size: 10.5px; color: #cbd5e1; background: rgba(15, 23, 42, 0.78); padding: 4px 8px; border-radius: 6px; border: 1px solid #334155; pointer-events: none; }
+        .timer-panel { background: #0b1120; border: 1.5px solid #334155; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 390px; }
+        .timer-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #1e293b; font-size: 12px; font-weight: bold; color: #f87171; }
+        .timer-header span.tag { background: #450a0a; color: #fca5a5; padding: 2px 8px; border-radius: 5px; font-size: 10.5px; direction: ltr; }
+        canvas#timerCanvas { width: 100%; height: 100%; max-width: 310px; max-height: 315px; background: #0f172a; border: 2px solid #1e293b; border-radius: 10px; }
+        .controls-bar { background: #0f172a; padding: 10px 14px; border-radius: 10px; border: 1px solid #1e293b; display: flex; align-items: center; gap: 12px; }
+        .slider-group { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+        .slider-group label { display: flex; justify-content: space-between; font-size: 12.5px; color: #cbd5e1; font-weight: bold; }
+        .slider-group span.val { color: #38bdf8; font-size: 13.5px; direction: ltr; }
+        input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: #38bdf8; cursor: pointer; }
+        .btn-launch { background: linear-gradient(180deg, #10b981, #059669); color: white; border: none; border-radius: 8px; padding: 10px 16px; font-size: 12.5px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-launch:disabled { background: #1e293b; color: #475569; cursor: not-allowed; }
+        @media (max-width: 520px) {
+            body { padding: 4px; }
+            .container { padding: 6px; border-radius: 12px; }
+            .lab-3d-wrapper { height: 310px; }
+            .timer-panel { height: 280px; padding: 8px; }
+            .guide-overlay { flex-direction: column; align-items: stretch; padding: 6px 8px; gap: 6px; }
+            .guide-text { font-size: 11px; text-align: center; }
+            .guide-btns { width: 100%; }
+            .btn-auto, .btn-rewire { flex: 1; padding: 8px 6px; text-align: center; }
+            .controls-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+            .btn-launch { width: 100%; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-stage">
+            <div class="lab-3d-wrapper" id="touch-area">
+                <span class="rotate-hint">اسحب من مقبس لآخر للتوصيل • اسحب الفراغ للتدوير 3D</span>
+                <canvas id="scene3d"></canvas>
+                <div class="guide-overlay">
+                    <div class="guide-text" id="guide-msg"><b>المهمة (0/6):</b> اسحب سلكاً أحمر من مقياس المؤشر (يسار) إلى مدخل المضخم الأيمن.</div>
+                    <div class="guide-btns">
+                        <button class="btn-rewire" id="rewire-btn">إعادة التوصيل</button>
+                        <button class="btn-auto" id="auto-wire-btn">توصيل تلقائي</button>
+                    </div>
+                </div>
+            </div>
+            <div class="timer-panel">
+                <div class="timer-header">
+                    <span>الميقاتية الدائرية (1/100 s)</span>
+                    <span class="tag">D = 0.20 m | tb = 1/100 s</span>
+                </div>
+                <canvas id="timerCanvas" width="310" height="315"></canvas>
+            </div>
+        </div>
+        <div class="controls-bar">
+            <div class="slider-group">
+                <label><span>التحكم بسرعة محرك الشد (v):</span><span class="val" id="vel-val">0.50 m/s</span></label>
+                <input type="range" id="vel-slider" min="0.2" max="1.5" step="0.1" value="0.5">
+            </div>
+            <button class="btn-launch" id="launch-btn" disabled>تشغيل المحرك وشد الساق ▶</button>
+        </div>
+    </div>
+    <script>
+        const distD = 0.20;
+        let motorSpeed = 0.50;
+        let rodX = -115;
+        let rodState = 'idle';
+        let timerRunning = false;
+        let elapsedSec = 0;
+        let needleAngle = 0;
+        let spoolAngle = 0;
+
+        let rotY = 0.08, rotX = 0.48;
+        let dragMode = 'none';
+        let lastX = 0, lastY = 0;
+        let activeSocket = null;
+        let pointerPos = { x: 0, y: 0 };
+        let screenSockets = new Array();
+
+        const sockets3D = {
+            // 1. المضخم ومقياس المؤشر على الطرف الأيسر (-115)
+            galv_r:   { x: -105, y: -48, z: -20, type: 'red' },
+            galv_l:   { x: -125, y: -48, z: -20, type: 'black' },
+            amp_in_r: { x: -105, y: -14, z: -8,  type: 'red' },
+            amp_in_l: { x: -125, y: -14, z: -8,  type: 'black' },
+            amp_red:  { x: -106, y: -14, z: 18,  type: 'red' },   // أحمر يمين
+            amp_blk:  { x: -124, y: -14, z: 18,  type: 'black' }, // أسود يسار
+
+            // 2. طرفا الساق الموصلة المشدودة بسلك المحرك
+            rod_r:    { x: -107, y: -8,  z: 58,  type: 'red' },
+            rod_l:    { x: -123, y: -8,  z: 58,  type: 'black' },
+
+            // 3. الميقاتية الدائرية في المنتصف (-5) وبوابتا القياس على مسافة D
+            tm_x:     { x: 6,    y: -14, z: 12,  type: 'amber' }, // مفتاح X يمين مقبس الميقاتية
+            tm_g2:    { x: -16,  y: -14, z: 12,  type: 'blue' },
+            gate1:    { x: -20,  y: -6,  z: 58,  type: 'amber' }, // البوابة الأولى
+            gate2:    { x: 55,   y: -6,  z: 58,  type: 'blue' }   // البوابة الثانية (على مسافة D)
+        };
+
+        const requiredWires = new Array(
+            { id: 1, a: 'galv_r',   b: 'amp_in_r', col: '#ef4444', arc: 12, done: false, hint: "1. اسحب سلكاً أحمر من مقياس المؤشر (يسار) إلى مدخل المضخم الأيمن." },
+            { id: 2, a: 'galv_l',   b: 'amp_in_l', col: '#0f172a', arc: 12, done: false, hint: "2. اسحب سلكاً أسود من مقياس المؤشر إلى مدخل المضخم الأيسر." },
+            { id: 3, a: 'amp_red',  b: 'rod_r',    col: '#ef4444', arc: 20, done: false, hint: "3. مخرج المضخم (أحمر يمين): اسحب من الطرف الأحمر للمضخم إلى الساق الموصلة." },
+            { id: 4, a: 'amp_blk',  b: 'rod_l',    col: '#0f172a', arc: 18, done: false, hint: "4. مخرج المضخم (أسود): اسحب من الطرف الأسود للمضخم إلى الساق الموصلة." },
+            { id: 5, a: 'gate1',    b: 'tm_x',     col: '#f59e0b', arc: 18, done: false, dual: true, hint: "5. البوابة الأولى: اسحب من البوابة الضوئية الأولى إلى مقبس X في الميقاتية (وسط)." },
+            { id: 6, a: 'gate2',    b: 'tm_g2',    col: '#38bdf8', arc: 20, done: false, dual: true, hint: "6. البوابة الثانية (مسافة D): اسحب من البوابة الضوئية الثانية إلى الميقاتية." }
+        );
+
+        function isCircuitComplete() { return requiredWires.every(w => w.done); }
+
+        function updateGuideUI(err) {
+            const msg = document.getElementById('guide-msg');
+            const btn = document.getElementById('launch-btn');
+            const done = requiredWires.filter(w => w.done).length;
+            if (err) { msg.innerHTML = "<b style='color:#ef4444'>توصيل خاطئ!</b> " + err; return; }
+            if (done === 6) {
+                msg.innerHTML = "<b style='color:#22c55e'>اكتمل التوصيل بنجاح (6/6)!</b> اضغط (تشغيل المحرك وشد الساق) لبدء القياس.";
+                btn.disabled = false;
+            } else {
+                const next = requiredWires.find(w => !w.done);
+                msg.innerHTML = "<b>المهمة (" + done + "/6):</b> " + next.hint;
+                btn.disabled = true;
+            }
+        }
+
+        const touchArea = document.getElementById('touch-area');
+        touchArea.addEventListener('pointerdown', e => {
+            if (e.target.tagName === 'BUTTON') return;
+            const rect = touchArea.getBoundingClientRect();
+            const px = e.clientX - rect.left, py = e.clientY - rect.top;
+            let nearest = null, minDist = 36;
+            screenSockets.forEach(s => {
+                const d = Math.hypot(s.x - px, s.y - py);
+                if (d < minDist) { minDist = d; nearest = s.id; }
+            });
+            if (nearest) { dragMode = 'wire'; activeSocket = nearest; pointerPos = { x: px, y: py }; }
+            else { dragMode = 'rotate'; lastX = e.clientX; lastY = e.clientY; }
+        });
+
+        window.addEventListener('pointermove', e => {
+            if (dragMode === 'none') return;
+            if (dragMode === 'wire') {
+                const rect = touchArea.getBoundingClientRect();
+                pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            } else if (dragMode === 'rotate') {
+                rotY += (e.clientX - lastX) * 0.009;
+                rotX = Math.max(0.20, Math.min(1.05, rotX + (e.clientY - lastY) * 0.007));
+                lastX = e.clientX; lastY = e.clientY;
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (dragMode === 'wire' && activeSocket) {
+                let target = null, minDist = 38;
+                screenSockets.forEach(s => {
+                    if (s.id !== activeSocket) {
+                        const d = Math.hypot(s.x - pointerPos.x, s.y - pointerPos.y);
+                        if (d < minDist) { minDist = d; target = s.id; }
+                    }
+                });
+                if (target) {
+                    const match = requiredWires.find(w => (w.a === activeSocket && w.b === target) || (w.b === activeSocket && w.a === target));
+                    if (match) { match.done = true; updateGuideUI(null); }
+                    else { updateGuideUI("راجع طرفي السلك حسب المهمة المطلوبة."); }
+                }
+            }
+            dragMode = 'none'; activeSocket = null;
+        });
+
+        document.getElementById('auto-wire-btn').addEventListener('click', () => { requiredWires.forEach(w => w.done = true); updateGuideUI(null); });
+        document.getElementById('rewire-btn').addEventListener('click', () => {
+            requiredWires.forEach(w => w.done = false);
+            rodState = 'idle'; rodX = -115; elapsedSec = 0; timerRunning = false;
+            updateGuideUI(null);
+        });
+        document.getElementById('vel-slider').addEventListener('input', e => {
+            motorSpeed = parseFloat(e.target.value);
+            document.getElementById('vel-val').textContent = motorSpeed.toFixed(2) + ' m/s';
+        });
+        document.getElementById('launch-btn').addEventListener('click', () => {
+            if (!isCircuitComplete()) return;
+            rodX = -115; elapsedSec = 0; timerRunning = false; rodState = 'moving';
+        });
+        function project3D(x, y, z, cx, cy, scale) {
+            const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+            const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+            const x1 = x * cosY - z * sinY, z1 = z * cosY + x * sinY;
+            const y2 = y * cosX - z1 * sinX, z2 = z1 * cosX + y * sinX;
+            const f = 570 / (570 + z2);
+            return { x: cx + x1 * scale * f, y: cy + y2 * scale * f, z: z2, f };
+        }
+
+        function drawShadow3D(ctx, x, z, w, d, cx, cy, scale) {
+            const hw = w * 0.56, hd = d * 0.56;
+            const pts = new Array(
+                project3D(x - hw, 6, z - hd, cx, cy, scale), project3D(x + hw, 6, z - hd, cx, cy, scale),
+                project3D(x + hw, 6, z + hd, cx, cy, scale), project3D(x - hw, 6, z + hd, cx, cy, scale)
+            );
+            ctx.beginPath();
+            pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'; ctx.fill();
+        }
+
+        function drawBox3D(ctx, x, y, z, w, h, d, cols, cx, cy, scale, strokeCol) {
+            const hw = w / 2, hh = h / 2, hd = d / 2;
+            const pts = new Array(
+                project3D(x - hw, y - hh, z - hd, cx, cy, scale), project3D(x + hw, y - hh, z - hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z - hd, cx, cy, scale), project3D(x - hw, y + hh, z - hd, cx, cy, scale),
+                project3D(x - hw, y - hh, z + hd, cx, cy, scale), project3D(x + hw, y - hh, z + hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z + hd, cx, cy, scale), project3D(x - hw, y + hh, z + hd, cx, cy, scale)
+            );
+            const faces = new Array(
+                { idx: new Array(4, 5, 6, 7), col: cols.front }, { idx: new Array(0, 1, 2, 3), col: cols.front },
+                { idx: new Array(0, 1, 5, 4), col: cols.top }, { idx: new Array(1, 2, 6, 5), col: cols.side },
+                { idx: new Array(0, 3, 7, 4), col: cols.side }
+            );
+            faces.sort((a, b) => (b.idx.reduce((s, i) => s + pts.at(i).z, 0) - a.idx.reduce((s, i) => s + pts.at(i).z, 0)));
+            faces.forEach(f => {
+                ctx.beginPath();
+                f.idx.forEach((i, k) => {
+                    const p = pts.at(i);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath(); ctx.fillStyle = f.col; ctx.fill();
+                ctx.strokeStyle = strokeCol || 'rgba(15, 23, 42, 0.8)'; ctx.lineWidth = 1; ctx.stroke();
+            });
+            return project3D(x, y - hh, z, cx, cy, scale);
+        }
+
+        // 1. المضخم ومقياس المؤشر على الطرف الأيسر (-115)
+        function drawAmplifierAndMeter(ctx, cx, cy, scale, defl) {
+            drawShadow3D(ctx, -115, -6, 68, 62, cx, cy, scale);
+            drawBox3D(ctx, -115, -12, -4, 62, 32, 54, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            const ampLbl = project3D(-115, -29, 2, cx, cy, scale);
+            ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('مضخم', ampLbl.x, ampLbl.y);
+
+            drawBox3D(ctx, -115, -42, -22, 46, 28, 22, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, cx, cy, scale);
+            drawBox3D(ctx, -115, -43, -10.5, 38, 18, 1.5, { top: '#f8fafc', front: '#f8fafc', side: '#cbd5e1' }, cx, cy, scale);
+
+            const pBase = project3D(-115, -36, -9.5, cx, cy, scale);
+            const r = 13 * pBase.f;
+            ctx.beginPath(); ctx.arc(pBase.x, pBase.y, r, -Math.PI * 0.8, -Math.PI * 0.2);
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2; ctx.stroke();
+
+            const ang = -Math.PI * 0.5 + defl * 0.65;
+            ctx.beginPath(); ctx.moveTo(pBase.x, pBase.y);
+            ctx.lineTo(pBase.x + Math.cos(ang) * r * 0.92, pBase.y + Math.sin(ang) * r * 0.92);
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+        // 2. الميقاتية الدائرية في المنتصف (-5)
+        function drawTimer3D(ctx, cx, cy, scale, sec) {
+            drawShadow3D(ctx, -5, -10, 74, 70, cx, cy, scale);
+            drawBox3D(ctx, -5, -18, -10, 68, 44, 62, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, cx, cy, scale);
+            const face = project3D(-5, -40.5, -18, cx, cy, scale);
+            const fr = 18 * face.f;
+            ctx.beginPath(); ctx.arc(face.x, face.y, fr, 0, Math.PI * 2);
+            ctx.fillStyle = '#0f172a'; ctx.fill(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+
+            const frac = sec % 1;
+            const dotAng = -Math.PI / 2 + frac * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(face.x + Math.cos(dotAng) * fr * 0.82, face.y + Math.sin(dotAng) * fr * 0.82, 2.5 * face.f, 0, Math.PI * 2);
+            ctx.fillStyle = '#ef4444'; ctx.fill();
+
+            ctx.fillStyle = '#f8fafc'; ctx.font = `bold ${Math.max(8, Math.round(9 * face.f))}px monospace`; ctx.textAlign = 'center';
+            ctx.fillText(Math.floor(sec).toString().padStart(2, '0'), face.x, face.y + 3);
+        }
+
+        // 3. المحرك الكهربائي للجر (+150) وبكرته الدوارة وسلك الشد المربوط بالساق
+        function drawMotorAndPullCord(ctx, cx, cy, scale, isMoving) {
+            drawShadow3D(ctx, 152, 46, 56, 48, cx, cy, scale);
+            // قاعدة المحرك
+            drawBox3D(ctx, 152, 2, 46, 52, 8, 44, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            // جسم المحرك الكهربائي ذو زعانف التبريد
+            drawBox3D(ctx, 156, -14, 46, 42, 24, 34, { top: '#0284c7', front: '#0369a1', side: '#0c4a6e' }, cx, cy, scale);
+            const mLbl = project3D(156, -28, 46, cx, cy, scale);
+            ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('محرك', mLbl.x, mLbl.y);
+
+            // عمود الدوران وبكرة لف السلك (عند X = 128, Z = 58)
+            drawBox3D(ctx, 132, -10, 58, 12, 6, 6, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, cx, cy, scale);
+            const spool = project3D(126, -10, 58, cx, cy, scale);
+            const sr = 9 * spool.f;
+            ctx.beginPath(); ctx.arc(spool.x, spool.y, sr, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e293b'; ctx.fill(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8; ctx.stroke();
+
+            // خطوط دوران البكرة لتوضيح السرعة
+            ctx.beginPath();
+            ctx.moveTo(spool.x + Math.cos(spoolAngle) * sr, spool.y + Math.sin(spoolAngle) * sr);
+            ctx.lineTo(spool.x - Math.cos(spoolAngle) * sr, spool.y - Math.sin(spoolAngle) * sr);
+            ctx.strokeStyle = isMoving ? '#38bdf8' : '#64748b'; ctx.lineWidth = 1.5; ctx.stroke();
+
+            // سلك الشد المشدود من البكرة (126, -6, 58) إلى طرف الساق الموصلة (rodX + 12, -3, 58)
+            const rodHook = project3D(rodX + 12, -3, 58, cx, cy, scale);
+            ctx.save();
+            ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.2 * spool.f;
+            ctx.beginPath(); ctx.moveTo(spool.x, spool.y + 3 * spool.f); ctx.lineTo(rodHook.x, rodHook.y); ctx.stroke();
+            ctx.restore();
+        }
+        function drawMagneticTrackAndRod(ctx, cx, cy, scale) {
+            // منطقة المجال المغناطيسي المنتظم (×)
+            drawBox3D(ctx, -35, 4, 58, 195, 2, 38, { top: 'rgba(56, 189, 248, 0.14)', front: '#0f172a', side: '#0f172a' }, cx, cy, scale, '#0284c7');
+
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 1.2;
+            for (let gx = -115; gx <= 45; gx += 32) {
+                for (let gz = 46; gz <= 70; gz += 12) {
+                    const p = project3D(gx, 2.5, gz, cx, cy, scale);
+                    const s = 3 * p.f;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x - s, p.y - s); ctx.lineTo(p.x + s, p.y + s);
+                    ctx.moveTo(p.x + s, p.y - s); ctx.lineTo(p.x - s, p.y + s);
+                    ctx.stroke();
+                }
+            }
+
+            // الساق الموصلة المتحركة + تحديث مواقع مقابسها
+            sockets3D.rod_r.x = rodX + 8;
+            sockets3D.rod_l.x = rodX - 8;
+            drawBox3D(ctx, rodX, -3, 58, 24, 6, 14, { top: '#f59e0b', front: '#d97706', side: '#92400e' }, cx, cy, scale);
+
+            // بوابتا القياس الضوئيتان على مسافة D (-20 و +55)
+            drawBox3D(ctx, -20, -2, 58, 12, 12, 16, { top: '#f59e0b', front: '#b45309', side: '#78350f' }, cx, cy, scale);
+            drawBox3D(ctx, 55, -2, 58, 12, 12, 16, { top: '#38bdf8', front: '#0369a1', side: '#0c4a6e' }, cx, cy, scale);
+
+            // سهم المسافة D بين البوابتين
+            const d1 = project3D(-20, 5, 82, cx, cy, scale);
+            const d2 = project3D(55, 5, 82, cx, cy, scale);
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(d1.x, d1.y); ctx.lineTo(d2.x, d2.y); ctx.stroke();
+            ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('D', (d1.x + d2.x) / 2, (d1.y + d2.y) / 2 + 12);
+        }
+
+        function drawWire3D(ctx, p1, p2, col, arcH, isDual, cx, cy, scale) {
+            const s1 = project3D(p1.x, p1.y, p1.z, cx, cy, scale);
+            const s2 = project3D(p2.x, p2.y, p2.z, cx, cy, scale);
+            const sm = project3D((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - arcH, (p1.z + p2.z) / 2, cx, cy, scale);
+            const fAvg = (s1.f + s2.f) / 2;
+
+            ctx.save(); ctx.lineCap = 'round';
+            if (isDual) {
+                ctx.strokeStyle = col; ctx.lineWidth = 2.8 * fAvg;
+                ctx.beginPath(); ctx.moveTo(s1.x, s1.y - 1.2); ctx.quadraticCurveTo(sm.x, sm.y - 1.2, s2.x, s2.y - 1.2); ctx.stroke();
+
+                ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.4 * fAvg;
+                ctx.beginPath(); ctx.moveTo(s1.x, s1.y + 1.8); ctx.quadraticCurveTo(sm.x, sm.y + 1.8, s2.x, s2.y + 1.8); ctx.stroke();
+            } else {
+                ctx.strokeStyle = col; ctx.lineWidth = 3.2 * fAvg;
+                ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.quadraticCurveTo(sm.x, sm.y, s2.x, s2.y); ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function renderBigTimer(sec) {
+            const canvas = document.getElementById('timerCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const cx = w / 2, cy = 118, R = 88;
+
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+            ctx.fillStyle = '#020617'; ctx.fill();
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 3; ctx.stroke();
+
+            for (let i = 0; i < 100; i++) {
+                const a = -Math.PI / 2 + (i / 100) * Math.PI * 2;
+                const isMajor = (i % 10 === 0);
+                const isMid = (i % 5 === 0);
+                const rIn = isMajor ? R - 14 : (isMid ? R - 10 : R - 6);
+
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+                ctx.lineTo(cx + Math.cos(a) * (R - 2), cy + Math.sin(a) * (R - 2));
+                ctx.strokeStyle = isMajor ? '#f8fafc' : '#64748b';
+                ctx.lineWidth = isMajor ? 2 : 1;
+                ctx.stroke();
+
+                if (isMajor) {
+                    const num = i / 10;
+                    const tx = cx + Math.cos(a) * (R - 25);
+                    const ty = cy + Math.sin(a) * (R - 25);
+                    ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 13px sans-serif';
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(num.toString(), tx, ty);
+                }
+            }
+
+            const frac = sec % 1;
+            const dotAng = -Math.PI / 2 + frac * Math.PI * 2;
+            const dx = cx + Math.cos(dotAng) * (R - 8);
+            const dy = cy + Math.sin(dotAng) * (R - 8);
+            ctx.save();
+            ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 12;
+            ctx.beginPath(); ctx.arc(dx, dy, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.roundRect(cx - 32, cy - 18, 64, 36, 8); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 20px monospace';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(Math.floor(sec).toString().padStart(2, '0'), cx, cy + 1);
+
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.roundRect(18, 222, w - 36, 80, 8); ctx.fill();
+
+            ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'right';
+            ctx.fillText('قاعدة الزمن: tb = 1/100 s', w - 28, 244);
+            ctx.fillText('المضاعف: ×1  |  المجال: 1.0 s', w - 28, 266);
+
+            ctx.fillStyle = '#34d399'; ctx.font = 'bold 12px monospace';
+            ctx.fillText('الزمن المقاس Δt = ' + sec.toFixed(2) + ' s', w - 28, 288);
+        }
+        let lastTime = performance.now();
+
+        function updateSimulation(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            const active = isCircuitComplete();
+
+            if (active && rodState === 'moving') {
+                // المحرك على اليمين (+150) يسحب الساق من اليسار (-115) نحو اليمين (+95)
+                const pxPerSec = motorSpeed * 140;
+                rodX += pxPerSec * dt;
+                spoolAngle += motorSpeed * 14 * dt;
+
+                // تشغيل الميقاتية عند عبور البوابة الأولى (-20) وإيقافها عند البوابة الثانية (+55)
+                if (rodX >= -20 && rodX < 55) {
+                    timerRunning = true;
+                } else if (rodX >= 55 && timerRunning) {
+                    timerRunning = false;
+                    elapsedSec = distD / motorSpeed;
+                }
+
+                if (timerRunning) {
+                    elapsedSec += dt * (distD / motorSpeed) / (75 / pxPerSec);
+                }
+
+                // انحراف إبرة مقياس المؤشر أثناء عبور الساق داخل المجال المغناطيسي (-120 إلى +50)
+                if (rodX >= -120 && rodX <= 50) {
+                    const targetDefl = Math.min(1.0, motorSpeed / 1.3);
+                    needleAngle += (targetDefl - needleAngle) * 0.25;
+                } else {
+                    needleAngle += (0 - needleAngle) * 0.2;
+                }
+
+                if (rodX >= 95) {
+                    rodState = 'done';
+                    needleAngle = 0;
+                }
+            } else {
+                needleAngle += (0 - needleAngle) * 0.2;
+            }
+        }
+
+        function renderAll(now) {
+            updateSimulation(now);
+
+            const canvas = document.getElementById('scene3d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const isMobile = canvas.width < 520;
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2 + (isMobile ? 8 : 18);
+            const scale = Math.min(canvas.width / (isMobile ? 410 : 440), canvas.height / (isMobile ? 255 : 270));
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // طاولة المختبر
+            drawBox3D(ctx, 0, 14, 0, 400, 14, 180, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale, '#334155');
+            drawBox3D(ctx, 0, 6.5, 0, 395, 2, 175, { top: '#273549', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+
+            drawAmplifierAndMeter(ctx, cx, cy, scale, needleAngle);
+            drawTimer3D(ctx, cx, cy, scale, elapsedSec);
+            drawMagneticTrackAndRod(ctx, cx, cy, scale);
+            drawMotorAndPullCord(ctx, cx, cy, scale, rodState === 'moving');
+
+            requiredWires.forEach(w => {
+                if (w.done) drawWire3D(ctx, sockets3D[w.a], sockets3D[w.b], w.col, w.arc, w.dual, cx, cy, scale);
+            });
+
+            screenSockets = new Array();
+            const nextW = requiredWires.find(w => !w.done);
+            Object.entries(sockets3D).forEach(([id, pos]) => {
+                const p = project3D(pos.x, pos.y, pos.z, cx, cy, scale);
+                screenSockets.push({ id, x: p.x, y: p.y });
+                const hi = nextW && (nextW.a === id || nextW.b === id);
+                const rad = (isMobile ? (hi ? 7.5 : 5.5) : (hi ? 6.5 : 4.8)) * p.f;
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+
+                let fillCol = '#090d16';
+                if (hi) fillCol = '#facc15';
+                else if (pos.type === 'red') fillCol = '#ef4444';
+                else if (pos.type === 'blue') fillCol = '#38bdf8';
+                else if (pos.type === 'amber') fillCol = '#f59e0b';
+
+                ctx.fillStyle = fillCol; ctx.fill();
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = hi ? 2 : 1.3; ctx.stroke();
+            });
+
+            if (dragMode === 'wire' && activeSocket) {
+                const st = screenSockets.find(s => s.id === activeSocket);
+                if (st) {
+                    ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(pointerPos.x, pointerPos.y);
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.setLineDash(new Array(6, 4)); ctx.stroke(); ctx.setLineDash(new Array());
+                }
+            }
+
+            renderBigTimer(elapsedSec);
+            requestAnimationFrame(renderAll);
+        }
+
+        requestAnimationFrame(renderAll);
+    </script>
+</body>
+</html>

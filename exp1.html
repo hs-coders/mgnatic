@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مختبر توصيل المحول باللمس</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body { font-family: sans-serif; background: #090d16; color: #f8fafc; margin: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; }
+        .container { max-width: 850px; width: 100%; background: #162032; padding: 8px; border-radius: 12px; border: 1px solid #2a3954; }
+        .lab-3d-wrapper { position: relative; width: 100%; height: 255px; background: radial-gradient(circle, #1e293b 0%, #090d16 100%); border: 1.5px solid #334155; border-radius: 10px; margin-bottom: 8px; overflow: hidden; touch-action: none; }
+        canvas#scene3d { width: 100%; height: 100%; display: block; }
+        .guide-overlay { position: absolute; bottom: 6px; left: 6px; right: 6px; background: rgba(15, 23, 42, 0.94); border: 1px solid #38bdf8; border-radius: 8px; padding: 6px 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+        .guide-text { font-size: 11px; color: #e2e8f0; line-height: 1.35; flex: 1; }
+        .guide-text b { color: #38bdf8; }
+        .guide-btns { display: flex; gap: 4px; }
+        .btn-auto { background: #0284c7; color: white; border: none; border-radius: 6px; padding: 6px 8px; font-size: 10px; font-weight: bold; white-space: nowrap; }
+        .btn-rewire { background: #475569; color: white; border: none; border-radius: 6px; padding: 6px 8px; font-size: 10px; font-weight: bold; white-space: nowrap; }
+        .rotate-hint { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #94a3b8; background: rgba(15, 23, 42, 0.75); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+        .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+        .is-control-box { grid-column: span 2; }
+        .control-box { background: #0f172a; padding: 6px 10px; border-radius: 8px; border: 1px solid #334155; }
+        .control-box label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 2px; color: #cbd5e1; }
+        .control-box span.val { color: #38bdf8; font-weight: bold; direction: ltr; }
+        input[type="range"] { width: 100%; height: 22px; margin: 0; accent-color: #38bdf8; }
+        .is-action-row { display: flex; align-items: center; gap: 8px; }
+        .is-action-row input[type="range"] { flex: 1; }
+        .btn-record { background: #8b5cf6; color: white; border: none; border-radius: 6px; padding: 7px 12px; font-weight: bold; font-size: 12px; white-space: nowrap; }
+        .btn-record:disabled { background: #334155; color: #64748b; }
+        .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #0f172a; padding: 6px 4px; border-radius: 6px; border-right: 3px solid #38bdf8; margin-bottom: 8px; }
+        .stat-item { display: flex; flex-direction: column; align-items: center; }
+        .stat-label { font-size: 10px; color: #94a3b8; }
+        .stat-val { font-size: 12px; font-weight: bold; color: #f8fafc; margin-top: 2px; direction: ltr; }
+        .table-header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .table-header-bar span { font-size: 12px; font-weight: bold; color: #38bdf8; }
+        .btn-clear-small { background: #334155; color: #cbd5e1; border: none; border-radius: 5px; padding: 3px 8px; font-size: 11px; }
+        .table-wrapper { width: 100%; max-height: 120px; overflow: auto; margin-bottom: 8px; border-radius: 6px; border: 1px solid #334155; }
+        table { width: 100%; min-width: 440px; border-collapse: collapse; background: #0f172a; font-size: 11px; text-align: center; }
+        th, td { padding: 4px; border-bottom: 1px solid #334155; }
+        th { background: #0284c7; color: white; position: sticky; top: 0; }
+        .charts-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+        @media (min-width: 700px) { .charts-grid { grid-template-columns: 1fr 1fr; } }
+        .chart-card { background: #0f172a; padding: 6px 8px; border-radius: 8px; border: 1px solid #334155; }
+        .chart-card h3 { margin: 0 0 4px 0; font-size: 11px; color: #38bdf8; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="lab-3d-wrapper" id="touch-area">
+            <span class="rotate-hint">اسحب من مقبس لآخر للتوصيل • اسحب الفراغ للتدوير</span>
+            <canvas id="scene3d"></canvas>
+            <div class="guide-overlay">
+                <div class="guide-text" id="guide-msg"><b>المهمة (0/8):</b> اسحب سلكاً من مقبس مصدر AC العلوي إلى مقبس أميتر (Ip).</div>
+                <div class="guide-btns">
+                    <button class="btn-rewire" id="rewire-btn">إعادة التوصيل</button>
+                    <button class="btn-auto" id="auto-wire-btn">توصيل تلقائي</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-grid">
+            <div class="control-box is-control-box">
+                <label><span>التيار الثانوي (Is):</span><span class="val" id="is-val">0.00 A</span></label>
+                <div class="is-action-row">
+                    <input type="range" id="is-slider" min="0" max="2.0" step="0.2" value="0">
+                    <button id="record-btn" class="btn-record" disabled>تسجيل +</button>
+                </div>
+            </div>
+            <div class="control-box">
+                <label><span>الجهد الأولي (Vp):</span><span class="val" id="vp-val">50 V</span></label>
+                <input type="range" id="vp-slider" min="10" max="250" step="5" value="50">
+            </div>
+            <div class="control-box">
+                <label><span>التحويل (Ns/Np):</span><span class="val" id="ratio-val">0.50</span></label>
+                <input type="range" id="ratio-slider" min="0.1" max="2" step="0.05" value="0.5">
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-item"><span class="stat-label">الداخلة Pin</span><span class="stat-val" id="pin-val">0.00 W</span></div>
+            <div class="stat-item"><span class="stat-label">الخارجة Pout</span><span class="stat-val" id="pout-val">0.00 W</span></div>
+            <div class="stat-item"><span class="stat-label">المردود η</span><span class="stat-val" id="eff-val">0.0 %</span></div>
+            <div class="stat-item"><span class="stat-label">الحمل RL</span><span class="stat-val" id="rl-val">∞ Ω</span></div>
+        </div>
+
+        <div class="table-header-bar">
+            <span>القراءات المسجلة</span>
+            <button id="clear-btn" class="btn-clear-small">مسح</button>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr><th>#</th><th>Vp</th><th>Ip</th><th>Is</th><th>Vs</th><th>Pin</th><th>Pout</th><th>المردود</th></tr>
+                </thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card"><h3>التيار الأولي (Ip) بدلالة الثانوي (Is)</h3><canvas id="currentChart"></canvas></div>
+            <div class="chart-card"><h3>المردود (η %) بدلالة القدرة الثانوية (Pout)</h3><canvas id="efficiencyChart"></canvas></div>
+        </div>
+    </div>
+    <script>
+        const labData = {
+            "0.0": { vs: 26.0, ip: 0.08 }, "0.2": { vs: 25.0, ip: 0.18 },
+            "0.4": { vs: 24.0, ip: 0.28 }, "0.6": { vs: 23.0, ip: 0.37 },
+            "0.8": { vs: 22.5, ip: 0.48 }, "1.0": { vs: 21.5, ip: 0.57 },
+            "1.2": { vs: 20.0, ip: 0.68 }, "1.4": { vs: 19.0, ip: 0.79 },
+            "1.6": { vs: 17.0, ip: 0.89 }, "1.8": { vs: 15.0, ip: 0.97 },
+            "2.0": { vs: 12.0, ip: 1.08 }
+        };
+
+        let currentReadings = { vp: 50, ip: 0.08, is: 0, vs: 26.0, pin: 4.0, pout: 0, eff: 0 };
+        let currentPoints = new Array();
+        let effPoints = new Array();
+        let stepCount = 0;
+
+        let rotY = -0.18, rotX = 0.55;
+        let dragMode = 'none';
+        let lastX = 0, lastY = 0;
+        let activeSocket = null;
+        let pointerPos = { x: 0, y: 0 };
+        let screenSockets = new Array();
+
+        const sockets3D = {
+            ac_top: { x: -165, y: -12, z: -18 }, ac_bot: { x: -165, y: -12, z: 18 },
+            ip_in:  { x: -106, y: -4,  z: -58 }, ip_out: { x: -74,  y: -4,  z: -58 },
+            vp_l:   { x: -104, y: -4,  z: 58 },  vp_r:   { x: -76,  y: -4,  z: 58 },
+            np_top: { x: -22,  y: -15, z: -24 }, np_bot: { x: -22,  y: -15, z: 24 },
+            ns_top: { x: 22,   y: -15, z: -24 }, ns_bot: { x: 22,   y: -15, z: 24 },
+            is_in:  { x: 74,   y: -4,  z: -58 }, is_out: { x: 106,  y: -4,  z: -58 },
+            vs_l:   { x: 76,   y: -4,  z: 58 },  vs_r:   { x: 104,  y: -4,  z: 58 },
+            rl_top: { x: 165,  y: -12, z: -18 }, rl_bot: { x: 165,  y: -12, z: 18 }
+        };
+
+        const requiredWires = new Array(
+            { id: 1, a: 'ac_top', b: 'ip_in',  col: '#ef4444', arc: 22, done: false, hint: "1. توالي الدخل: اسحب من مصدر AC العلوي إلى مدخل أميتر (Ip)." },
+            { id: 2, a: 'ip_out', b: 'np_top', col: '#f59e0b', arc: 20, done: false, hint: "2. تغذية الابتدائي: اسحب من مخرج أميتر (Ip) إلى طرف الابتدائي العلوي." },
+            { id: 3, a: 'np_bot', b: 'ac_bot', col: '#94a3b8', arc: 18, done: false, hint: "3. إغلاق دائرة الدخل: اسحب من طرف الابتدائي السفلي إلى مصدر AC السفلي." },
+            { id: 4, a: 'vp_l',   b: 'np_top', col: '#3b82f6', arc: 24, done: false, hint: "4. توازي الفولتميتر (Vp): اسحب من طرف فولتميتر Vp الأيسر إلى الابتدائي العلوي." },
+            { id: 5, a: 'vp_r',   b: 'np_bot', col: '#3b82f6', arc: 16, done: false, hint: "5. إكمال توازي (Vp): اسحب من طرف فولتميتر Vp الأيمن إلى الابتدائي السفلي." },
+            { id: 6, a: 'ns_top', b: 'is_in',  col: '#ef4444', arc: 20, done: false, hint: "6. توالي الخرج: اسحب من طرف الملف الثانوي العلوي إلى مدخل أميتر (Is)." },
+            { id: 7, a: 'is_out', b: 'rl_top', col: '#10b981', arc: 22, done: false, hint: "7. تغذية الحمل: اسحب من مخرج أميتر (Is) إلى طرف الحمل RL العلوي." },
+            { id: 8, a: 'rl_bot', b: 'ns_bot', col: '#94a3b8', arc: 18, done: false, hint: "8. إغلاق دائرة الخرج: اسحب من الحمل RL السفلي إلى الثانوي السفلي." }
+        );
+
+        const vsAutoWires = new Array(
+            { a: 'vs_l', b: 'rl_top', col: '#3b82f6', arc: 24 },
+            { a: 'vs_r', b: 'rl_bot', col: '#3b82f6', arc: 16 }
+        );
+
+        function isCircuitComplete() {
+            return requiredWires.every(w => w.done);
+        }
+
+        function updateGuideUI(customError) {
+            const msgEl = document.getElementById('guide-msg');
+            const recBtn = document.getElementById('record-btn');
+            const doneCount = requiredWires.filter(w => w.done).length;
+
+            if (customError) {
+                msgEl.innerHTML = "<b style='color:#ef4444'>توصيل خاطئ!</b> " + customError;
+                return;
+            }
+            if (doneCount === 8) {
+                msgEl.innerHTML = "<b style='color:#22c55e'>اكتمل التوصيل بنجاح (8/8)!</b> الدائرة تعمل الآن، حرك منزلق التيار وسجل القراءات.";
+                recBtn.disabled = false;
+            } else {
+                const nextW = requiredWires.find(w => !w.done);
+                msgEl.innerHTML = "<b>المهمة (" + doneCount + "/8):</b> " + nextW.hint;
+                recBtn.disabled = true;
+            }
+        }
+
+        const touchArea = document.getElementById('touch-area');
+        touchArea.addEventListener('pointerdown', e => {
+            if (e.target.tagName === 'BUTTON') return;
+            const rect = touchArea.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            let nearest = null, minDist = 26;
+            screenSockets.forEach(s => {
+                const d = Math.hypot(s.x - px, s.y - py);
+                if (d < minDist) { minDist = d; nearest = s.id; }
+            });
+
+            if (nearest) {
+                dragMode = 'wire';
+                activeSocket = nearest;
+                pointerPos = { x: px, y: py };
+            } else {
+                dragMode = 'rotate';
+                lastX = e.clientX;
+                lastY = e.clientY;
+            }
+            render3DLab();
+        });
+
+        window.addEventListener('pointermove', e => {
+            if (dragMode === 'none') return;
+            if (dragMode === 'wire') {
+                const rect = touchArea.getBoundingClientRect();
+                pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                render3DLab();
+            } else if (dragMode === 'rotate') {
+                rotY += (e.clientX - lastX) * 0.008;
+                rotX = Math.max(0.22, Math.min(1.05, rotX + (e.clientY - lastY) * 0.006));
+                lastX = e.clientX; lastY = e.clientY;
+                render3DLab();
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (dragMode === 'wire' && activeSocket) {
+                let targetSocket = null, minDist = 28;
+                screenSockets.forEach(s => {
+                    if (s.id !== activeSocket) {
+                        const d = Math.hypot(s.x - pointerPos.x, s.y - pointerPos.y);
+                        if (d < minDist) { minDist = d; targetSocket = s.id; }
+                    }
+                });
+                if (targetSocket) {
+                    const match = requiredWires.find(w =>
+                        (w.a === activeSocket && w.b === targetSocket) ||
+                        (w.b === activeSocket && w.a === targetSocket)
+                    );
+                    if (match) {
+                        match.done = true;
+                        updateGuideUI(null);
+                        updateCircuit();
+                    } else {
+                        updateGuideUI("انتبه لطريقة توصيل الأميتر (توالي) والفولتميتر (توازي).");
+                    }
+                }
+            }
+            dragMode = 'none';
+            activeSocket = null;
+            render3DLab();
+        });
+
+        document.getElementById('auto-wire-btn').addEventListener('click', () => {
+            requiredWires.forEach(w => w.done = true);
+            updateGuideUI(null);
+            updateCircuit();
+        });
+
+        document.getElementById('rewire-btn').addEventListener('click', () => {
+            requiredWires.forEach(w => w.done = false);
+            updateGuideUI(null);
+            updateCircuit();
+        });
+        function project3D(x, y, z, cx, cy, scale) {
+            const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+            const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+            const x1 = x * cosY - z * sinY;
+            const z1 = z * cosY + x * sinY;
+            const y2 = y * cosX - z1 * sinX;
+            const z2 = z1 * cosX + y * sinX;
+            const factor = 550 / (550 + z2);
+            return { x: cx + x1 * scale * factor, y: cy + y2 * scale * factor, z: z2, f: factor };
+        }
+
+        function drawBox3D(ctx, x, y, z, w, h, d, colors, cx, cy, scale) {
+            const hw = w / 2, hh = h / 2, hd = d / 2;
+            const pts = new Array(
+                project3D(x - hw, y - hh, z - hd, cx, cy, scale),
+                project3D(x + hw, y - hh, z - hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z - hd, cx, cy, scale),
+                project3D(x - hw, y + hh, z - hd, cx, cy, scale),
+                project3D(x - hw, y - hh, z + hd, cx, cy, scale),
+                project3D(x + hw, y - hh, z + hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z + hd, cx, cy, scale),
+                project3D(x - hw, y + hh, z + hd, cx, cy, scale)
+            );
+            const faces = new Array(
+                { idx: new Array(4, 5, 6, 7), col: colors.front },
+                { idx: new Array(0, 1, 2, 3), col: colors.front },
+                { idx: new Array(0, 1, 5, 4), col: colors.top },
+                { idx: new Array(1, 2, 6, 5), col: colors.side },
+                { idx: new Array(0, 3, 7, 4), col: colors.side }
+            );
+            faces.sort((a, b) => (b.idx.reduce((s, i) => s + pts.at(i).z, 0) - a.idx.reduce((s, i) => s + pts.at(i).z, 0)));
+            faces.forEach(f => {
+                ctx.beginPath();
+                f.idx.forEach((i, k) => {
+                    const p = pts.at(i);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath(); ctx.fillStyle = f.col; ctx.fill();
+                ctx.strokeStyle = 'rgba(9, 13, 22, 0.7)'; ctx.lineWidth = 1; ctx.stroke();
+            });
+            return project3D(x, y - hh, z, cx, cy, scale);
+        }
+
+        function drawAnalogVoltmeter(ctx, topPos, value, maxVal, label) {
+            const r = 18 * topPos.f;
+            ctx.save(); ctx.translate(topPos.x, topPos.y - r * 0.55);
+            ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc(0, r * 0.25, r * 0.72, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+            const ratio = Math.min(1, Math.max(0, value / maxVal));
+            const needleAngle = Math.PI * (1.15 + ratio * 0.7);
+            ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, r * 0.25);
+            ctx.lineTo(Math.cos(needleAngle) * r * 0.68, r * 0.25 + Math.sin(needleAngle) * r * 0.68); ctx.stroke();
+            ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, r * 0.25, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.font = "bold " + Math.max(8, 8.5 * topPos.f) + "px sans-serif"; ctx.textAlign = 'center';
+            ctx.fillText(label + ":" + value.toFixed(1) + "V", 0, r * 0.75);
+            ctx.restore();
+        }
+
+        function drawDigitalAmmeter(ctx, topPos, value, label) {
+            const w = 44 * topPos.f, h = 21 * topPos.f;
+            ctx.save(); ctx.translate(topPos.x, topPos.y - h * 0.65);
+            ctx.fillStyle = '#090d16'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.5;
+            ctx.fillRect(-w / 2, -h / 2, w, h); ctx.strokeRect(-w / 2, -h / 2, w, h);
+            ctx.fillStyle = '#ff2a2a'; ctx.font = "bold " + Math.max(9, 10.5 * topPos.f) + "px monospace"; ctx.textAlign = 'center';
+            ctx.fillText(value.toFixed(2) + "A", 0, 3 * topPos.f);
+            ctx.fillStyle = '#fca5a5'; ctx.font = "bold " + Math.max(7, 8 * topPos.f) + "px sans-serif";
+            ctx.fillText(label, 0, -h / 2 - 3);
+            ctx.restore();
+        }
+
+        function drawWireCurve(ctx, p1, p2, arcH, color, cx, cy, scale) {
+            const a = project3D(p1.x, p1.y, p1.z, cx, cy, scale);
+            const b = project3D(p2.x, p2.y, p2.z, cx, cy, scale);
+            const mid = project3D((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - arcH, (p1.z + p2.z) / 2, cx, cy, scale);
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mid.x, mid.y, b.x, b.y);
+            ctx.strokeStyle = color; ctx.lineWidth = 2.8; ctx.stroke();
+        }
+
+        function render3DLab() {
+            const canvas = document.getElementById('scene3d');
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width, H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+            const cx = W / 2, cy = H / 2 + 16;
+            const scale = Math.min(W / 440, H / 215);
+
+            const active = isCircuitComplete();
+            const dispVp = active ? currentReadings.vp : 0;
+            const dispIp = active ? currentReadings.ip : 0;
+            const dispVs = active ? currentReadings.vs : 0;
+            const dispIs = active ? currentReadings.is : 0;
+
+            drawBox3D(ctx, 0, 28, 0, 400, 8, 210, { top: '#1e293b', front: '#0f172a', side: '#0b1120' }, cx, cy, scale);
+
+            const devices = new Array(
+                { id: 'ac', x: -165, y: 6,  z: 0,   w: 46, h: 36, d: 55, col: { top: '#334155', front: '#1e293b', side: '#0f172a' } },
+                { id: 'ip', x: -90,  y: 10, z: -58, w: 46, h: 28, d: 38, col: { top: '#475569', front: '#334155', side: '#1e293b' } },
+                { id: 'vp', x: -90,  y: 10, z: 58,  w: 46, h: 28, d: 38, col: { top: '#2563eb', front: '#1d4ed8', side: '#1e3a8a' } },
+                { id: 'tr', x: 0,    y: 2,  z: 0,   w: 64, h: 44, d: 60, col: { top: '#94a3b8', front: '#64748b', side: '#475569' } },
+                { id: 'is', x: 90,   y: 10, z: -58, w: 46, h: 28, d: 38, col: { top: '#475569', front: '#334155', side: '#1e293b' } },
+                { id: 'vs', x: 90,   y: 10, z: 58,  w: 46, h: 28, d: 38, col: { top: '#2563eb', front: '#1d4ed8', side: '#1e3a8a' } },
+                { id: 'rl', x: 165,  y: 6,  z: 0,   w: 46, h: 36, d: 65, col: { top: '#0284c7', front: '#0369a1', side: '#075985' } }
+            );
+
+            devices.forEach(dev => dev.depth = project3D(dev.x, dev.y, dev.z, cx, cy, scale).z);
+            devices.sort((a, b) => b.depth - a.depth);
+
+            devices.forEach(dev => {
+                const topCenter = drawBox3D(ctx, dev.x, dev.y, dev.z, dev.w, dev.h, dev.d, dev.col, cx, cy, scale);
+                if (dev.id === 'ac') {
+                    ctx.fillStyle = '#f59e0b'; ctx.font = "bold " + Math.max(9, 11 * topCenter.f) + "px sans-serif"; ctx.textAlign = 'center';
+                    ctx.fillText("AC " + currentReadings.vp + "V", topCenter.x, topCenter.y - 6);
+                } else if (dev.id === 'ip') { drawDigitalAmmeter(ctx, topCenter, dispIp, 'أميتر Ip'); }
+                else if (dev.id === 'vp') { drawAnalogVoltmeter(ctx, topCenter, dispVp, 100, 'Vp'); }
+                else if (dev.id === 'tr') {
+                    drawBox3D(ctx, -16, 2, 0, 22, 34, 70, { top: '#d97706', front: '#b45309', side: '#78350f' }, cx, cy, scale);
+                    drawBox3D(ctx, 16, 2, 0, 22, 34, 70, { top: '#ea580c', front: '#c2410c', side: '#7c2d12' }, cx, cy, scale);
+                } else if (dev.id === 'is') { drawDigitalAmmeter(ctx, topCenter, dispIs, 'أميتر Is'); }
+                else if (dev.id === 'vs') { drawAnalogVoltmeter(ctx, topCenter, dispVs, 50, 'Vs'); }
+                else if (dev.id === 'rl') {
+                    ctx.fillStyle = '#e0f2fe'; ctx.font = "bold " + Math.max(9, 11 * topCenter.f) + "px sans-serif"; ctx.textAlign = 'center';
+                    ctx.fillText('حمل RL', topCenter.x, topCenter.y - 6);
+                }
+            });
+
+            requiredWires.forEach(w => {
+                if (w.done) drawWireCurve(ctx, sockets3D[w.a], sockets3D[w.b], w.arc, w.col, cx, cy, scale);
+            });
+            if (active) {
+                vsAutoWires.forEach(w => drawWireCurve(ctx, sockets3D[w.a], sockets3D[w.b], w.arc, w.col, cx, cy, scale));
+            }
+
+            const nextW = requiredWires.find(w => !w.done);
+            screenSockets = new Array();
+            Object.keys(sockets3D).forEach(key => {
+                const pt = project3D(sockets3D[key].x, sockets3D[key].y, sockets3D[key].z, cx, cy, scale);
+                screenSockets.push({ id: key, x: pt.x, y: pt.y });
+
+                const isTarget = nextW && (nextW.a === key || nextW.b === key);
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, isTarget ? 6 : 4, 0, Math.PI * 2);
+                ctx.fillStyle = isTarget ? '#facc15' : '#cbd5e1';
+                ctx.fill();
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+            });
+
+            if (dragMode === 'wire' && activeSocket) {
+                const startPt = screenSockets.find(s => s.id === activeSocket);
+                if (startPt) {
+                    ctx.beginPath(); ctx.moveTo(startPt.x, startPt.y);
+                    ctx.lineTo(pointerPos.x, pointerPos.y);
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.setLineDash(new Array(5, 5)); ctx.stroke();
+                    ctx.setLineDash(new Array());
+                }
+            }
+        }
+
+        function drawOfflineChart(canvasId, points, xLabel, yLabel, lineColor, fixedMaxY) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const width = rect.width - 16, height = 130;
+            canvas.width = width * dpr; canvas.height = height * dpr;
+            canvas.style.width = width + 'px'; canvas.style.height = height + 'px';
+            ctx.scale(dpr, dpr); ctx.clearRect(0, 0, width, height);
+
+            const padL = 36, padR = 14, padT = 10, padB = 26;
+            const plotW = width - padL - padR, plotH = height - padT - padB;
+            let maxX = points.length > 0 ? Math.max(...points.map(p => p.x)) : 2.0;
+            let maxY = fixedMaxY || (points.length > 0 ? Math.max(...points.map(p => p.y)) * 1.15 : 1.2);
+            if (maxX === 0) maxX = 1; if (maxY === 0) maxY = 1;
+
+            ctx.strokeStyle = '#1e293b'; ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = padT + plotH - (i / 4) * plotH;
+                ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+                ctx.textAlign = 'right'; ctx.fillText(((i / 4) * maxY).toFixed(fixedMaxY ? 0 : 2), padL - 4, y + 3);
+                const x = padL + (i / 4) * plotW;
+                ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+                ctx.textAlign = 'center'; ctx.fillText(((i / 4) * maxX).toFixed(1), x, padT + plotH + 12);
+            }
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + plotH); ctx.lineTo(padL + plotW, padT + plotH); ctx.stroke();
+            ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(xLabel, padL + plotW / 2, height - 3);
+            ctx.save(); ctx.translate(10, padT + plotH / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(yLabel, 0, 0); ctx.restore();
+            if (points.length === 0) return;
+
+            ctx.strokeStyle = lineColor; ctx.lineWidth = 2.5; ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const px = padL + (pt.x / maxX) * plotW, py = padT + plotH - (pt.y / maxY) * plotH;
+                if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+            ctx.fillStyle = lineColor;
+            points.forEach(pt => {
+                const px = padL + (pt.x / maxX) * plotW, py = padT + plotH - (pt.y / maxY) * plotH;
+                ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+            });
+        }
+
+        function refreshAllCharts() {
+            drawOfflineChart('currentChart', currentPoints, 'التيار الثانوي Is (A)', 'Ip (A)', '#ef4444', null);
+            drawOfflineChart('efficiencyChart', effPoints, 'القدرة الثانوية Pout (W)', 'المردود (%)', '#10b981', 100);
+        }
+
+        const vpSlider = document.getElementById('vp-slider');
+        const ratioSlider = document.getElementById('ratio-slider');
+        const isSlider = document.getElementById('is-slider');
+
+        function updateCircuit() {
+            const vp = parseFloat(vpSlider.value);
+            const a = parseFloat(ratioSlider.value);
+            const is = parseFloat(isSlider.value);
+            document.getElementById('vp-val').textContent = vp + " V";
+            document.getElementById('ratio-val').textContent = a.toFixed(2);
+            document.getElementById('is-val').textContent = is.toFixed(1) + " A";
+
+            let ip = 0, vs = 0;
+            const isKey = is.toFixed(1);
+            if (vp === 50 && a === 0.5 && Object.prototype.hasOwnProperty.call(labData, isKey)) {
+                vs = labData[isKey].vs; ip = labData[isKey].ip;
+            } else {
+                const ratioScale = a / 0.5, voltScale = vp / 50;
+                const vsNoLoad = 26.0 * voltScale * ratioScale;
+                const drop = (2.2 * Math.pow(is, 2) + 2.6 * is) * ratioScale;
+                vs = Math.max(0, vsNoLoad - drop);
+                ip = (0.08 * voltScale) + (is * a);
+            }
+            const pout = vs * is, pin = vp * ip, eff = pin > 0 ? (pout / pin) * 100 : 0;
+            currentReadings = { vp: vp, ip: ip, is: is, vs: vs, pin: pin, pout: pout, eff: eff };
+
+            const active = isCircuitComplete();
+            document.getElementById('pin-val').textContent = (active ? pin : 0).toFixed(2) + " W";
+            document.getElementById('pout-val').textContent = (active ? pout : 0).toFixed(2) + " W";
+            document.getElementById('eff-val').textContent = (active ? eff : 0).toFixed(1) + " %";
+            document.getElementById('rl-val').textContent = (active && is > 0) ? (vs / is).toFixed(1) + " Ω" : "∞ Ω";
+            render3DLab();
+        }
+
+        document.getElementById('record-btn').addEventListener('click', () => {
+            if (!isCircuitComplete()) return;
+            stepCount++;
+            const tbody = document.getElementById('table-body');
+            const row = document.createElement('tr');
+            const values = new Array(
+                stepCount,
+                currentReadings.vp.toFixed(1),
+                currentReadings.ip.toFixed(2),
+                currentReadings.is.toFixed(2),
+                currentReadings.vs.toFixed(1),
+                currentReadings.pin.toFixed(2),
+                currentReadings.pout.toFixed(2),
+                currentReadings.eff.toFixed(1) + "%"
+            );
+            values.forEach(val => {
+                const td = document.createElement('td');
+                td.textContent = val;
+                row.appendChild(td);
+            });
+            tbody.appendChild(row);
+            document.querySelector('.table-wrapper').scrollTop = document.querySelector('.table-wrapper').scrollHeight;
+
+            currentPoints.push({ x: currentReadings.is, y: currentReadings.ip });
+            currentPoints.sort((a, b) => a.x - b.x);
+            effPoints.push({ is: currentReadings.is, x: currentReadings.pout, y: parseFloat(currentReadings.eff.toFixed(1)) });
+            effPoints.sort((a, b) => a.is - b.is);
+            refreshAllCharts();
+        });
+
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            stepCount = 0;
+            document.getElementById('table-body').innerHTML = "";
+            currentPoints = new Array();
+            effPoints = new Array();
+            refreshAllCharts();
+        });
+
+        vpSlider.addEventListener('input', updateCircuit);
+        ratioSlider.addEventListener('input', updateCircuit);
+        isSlider.addEventListener('input', updateCircuit);
+        window.addEventListener('resize', () => { render3DLab(); refreshAllCharts(); });
+
+        updateGuideUI(null);
+        updateCircuit();
+        refreshAllCharts();
+    </script>
+</body>
+</html>

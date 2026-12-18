@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مختبر انحراف الإلكترونات في حقل مغناطيسي (وشائع هلمهولتز) 3D</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #070b14; color: #f8fafc; margin: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; }
+        .container { max-width: 1040px; width: 100%; background: #111827; padding: 10px; border-radius: 14px; border: 1px solid #1f2937; box-shadow: 0 12px 30px rgba(0,0,0,0.65); }
+        
+        .main-stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; align-items: stretch; }
+        @media (max-width: 768px) { .main-stage { grid-template-columns: 1fr; } }
+        
+        .lab-column { display: flex; flex-direction: column; gap: 8px; }
+        .lab-3d-wrapper { position: relative; width: 100%; height: 330px; background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 85%); border: 1.5px solid #334155; border-radius: 12px; overflow: hidden; touch-action: none; }
+        canvas#scene3d { width: 100%; height: 100%; display: block; }
+        .rotate-hint { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #94a3b8; background: rgba(15, 23, 42, 0.6); padding: 3px 8px; border-radius: 5px; pointer-events: none; }
+        .btn-reset-view { position: absolute; top: 6px; left: 8px; background: rgba(30, 41, 59, 0.85); color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer; }
+        
+        .controls-bar { background: #0f172a; padding: 9px 12px; border-radius: 10px; border: 1px solid #1e293b; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 12px; }
+        .slider-group { display: flex; flex-direction: column; gap: 3px; }
+        .slider-group label { display: flex; justify-content: space-between; font-size: 12px; color: #cbd5e1; font-weight: bold; }
+        .slider-group span.val { color: #38bdf8; font-size: 13px; direction: ltr; }
+        input[type="range"] { width: 100%; height: 26px; margin: 0; accent-color: #38bdf8; cursor: pointer; }
+
+        .guide-bar { background: #0f172a; border: 1px solid #1e293b; border-right: 3px solid #38bdf8; border-radius: 9px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .guide-text { font-size: 11.5px; color: #e2e8f0; line-height: 1.35; flex: 1; }
+        .guide-text b { color: #38bdf8; }
+        .guide-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .btn-auto { background: linear-gradient(180deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 7px; padding: 7px 10px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .btn-rewire { background: #334155; color: #e2e8f0; border: 1px solid #475569; border-radius: 7px; padding: 7px 10px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+
+        .grid-panel { background: #0b1120; border: 1.5px solid #334155; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; }
+        .grid-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #1e293b; font-size: 12px; font-weight: bold; color: #38bdf8; }
+        .grid-header span.tag { background: #0c4a6e; color: #7dd3fc; padding: 2px 8px; border-radius: 5px; font-size: 10.5px; direction: ltr; }
+        canvas#beamGridCanvas { width: 100%; height: 100%; max-width: 320px; max-height: 315px; background: #030b17; border: 2px solid #1e293b; border-radius: 10px; cursor: crosshair; touch-action: none; }
+        .readout-strip { width: 100%; display: flex; justify-content: space-around; align-items: center; background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 8px; margin-top: 6px; font-size: 11.5px; font-family: monospace; direction: ltr; }
+        .readout-strip span b { color: #38bdf8; }
+
+        @media (max-width: 600px) {
+            body { padding: 4px; }
+            .container { padding: 6px; border-radius: 12px; }
+            .lab-3d-wrapper { height: 270px; }
+            .grid-panel { min-height: 310px; padding: 8px; }
+            .guide-bar { flex-direction: column; align-items: stretch; padding: 6px 8px; gap: 6px; }
+            .guide-text { font-size: 11px; text-align: center; }
+            .guide-btns { width: 100%; }
+            .btn-auto, .btn-rewire { flex: 1; padding: 8px 6px; text-align: center; }
+            .controls-bar { grid-template-columns: 1fr; gap: 8px; padding: 8px 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-stage">
+            <div class="lab-column">
+                <div class="lab-3d-wrapper" id="touch-area">
+                    <span class="rotate-hint">إصبع للتدوير • إصبعان للتكبير والتحريك</span>
+                    <button class="btn-reset-view" id="reset-view-btn" title="إعادة ضبط الرؤية">↺ وسط</button>
+                    <canvas id="scene3d"></canvas>
+                </div>
+
+                <div class="controls-bar">
+                    <div class="slider-group">
+                        <label><span>تيار وشائع هلمهولتز (I):</span><span class="val" id="im-val">125 mA</span></label>
+                        <input type="range" id="im-slider" min="0" max="350" step="25" value="125">
+                    </div>
+                    <div class="slider-group">
+                        <label><span>كمون التسريع (Vₐ):</span><span class="val" id="va-val">2000 V</span></label>
+                        <input type="range" id="va-slider" min="1000" max="3000" step="200" value="2000">
+                    </div>
+                </div>
+
+                <div class="guide-bar">
+                    <div class="guide-text" id="guide-msg"><b>المهمة (0/7):</b> اسحب كابل التسخين المزدوج (منبع متناوب 6.3V~) إلى سلك التنغستين.</div>
+                    <div class="guide-btns">
+                        <button class="btn-rewire" id="rewire-btn">إعادة التوصيل</button>
+                        <button class="btn-auto" id="auto-wire-btn">توصيل تلقائي</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-panel">
+                <div class="grid-header">
+                    <span>شبكة المسار الدائري للحزمة</span>
+                    <span class="tag">x² + y² = 2Ry</span>
+                </div>
+                <canvas id="beamGridCanvas" width="320" height="315"></canvas>
+                <div class="readout-strip">
+                    <span>x = <b id="read-x">4.0</b> cm</span>
+                    <span>y = <b id="read-y">0.68</b> cm</span>
+                    <span>R = <b id="read-r">12.1</b> cm</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const e_charge = 1.6e-19;
+        const m_elec = 9.1e-31;
+        const mu0 = 4 * Math.PI * 1e-7;
+        const N_turns = 320;
+        const R_coil_m = 0.068;
+
+        let Im_mA = 125;
+        let Va = 2000;
+        let cursorX_cm = 4.0;
+
+        let rotY = 0.0, rotX = 0.42;
+        let zoomLevel = 1.0;
+        let panX = 0, panY = 0;
+
+        let dragMode = 'none';
+        let lastX = 0, lastY = 0;
+        let activeSocket = null;
+        let pointerPos = { x: 0, y: 0 };
+        let screenSockets = new Array();
+
+        let pointers = new Map();
+        let initialPinchDist = null;
+        let initialZoom = 1.0;
+        let lastPinchCenter = null;
+
+        const sockets3D = {
+            psR_heat:  { x: 128,  y: -12, z: 4,   type: 'amber' },
+            psR_pos:   { x: 168,  y: -12, z: -6,  type: 'red' },
+            psR_neg:   { x: 168,  y: -12, z: 22,  type: 'black' },
+
+            tube_heat: { x: 58,   y: -28, z: 2,   type: 'amber' },
+            tube_cath: { x: 52,   y: -20, z: 14,  type: 'black' },
+            tube_anod: { x: 38,   y: -20, z: -12, type: 'red' },
+
+            hc1_A:     { x: -32,  y: -8,  z: -24, type: 'red' },
+            hc1_Z:     { x: -32,  y: -8,  z: -8,  type: 'black' },
+            hc2_A:     { x: -32,  y: -8,  z: 24,  type: 'red' },
+            hc2_Z:     { x: -32,  y: -8,  z: 8,   type: 'black' },
+
+            amm_out:   { x: -92,  y: -6,  z: -14, type: 'red' },
+            amm_in:    { x: -116, y: -6,  z: -14, type: 'amber' },
+            dcL_pos:   { x: -162, y: -12, z: -14, type: 'amber' },
+            dcL_neg:   { x: -162, y: -12, z: 24,  type: 'black' }
+        };
+
+        const requiredWires = new Array(
+            { id: 1, a: 'psR_heat', b: 'tube_heat', col: '#f59e0b', arc: 22, done: false, dualHeat: true, hint: "1. تغذية سلك التنغستين: اسحب من المنبع المتناوب (6.3V~) يميناً إلى عنق الأنبوب." },
+            { id: 2, a: 'psR_neg',  b: 'tube_cath', col: '#0f172a', arc: 18, done: false, hint: "2. كمون التسريع (-): اسحب من سالب المنبع المستمر الأيمن إلى مهبط الأنبوب." },
+            { id: 3, a: 'psR_pos',  b: 'tube_anod', col: '#ef4444', arc: 24, done: false, hint: "3. كمون التسريع (+ Vₐ): اسحب من موجب المنبع المستمر الأيمن إلى مصعد الأنبوب." },
+            { id: 4, a: 'hc1_A',    b: 'hc2_A',     col: '#ef4444', arc: 16, done: false, hint: "4. وصل هلمهولتز على التوازي: اربط مدخل الوشيعة الأولى (A) مع مدخل الثانية (A)." },
+            { id: 5, a: 'hc1_Z',    b: 'hc2_Z',     col: '#0f172a', arc: 14, done: false, hint: "5. وصل هلمهولتز على التوازي: اربط مخرج الوشيعة الأولى (Z) مع مخرج الثانية (Z)." },
+            { id: 6, a: 'dcL_pos',  b: 'amm_in',    col: '#f59e0b', arc: 14, done: false, hint: "6. تغذية الوشيعتين: اسحب من المنبع والمقاومة المتغيرة (يسار) إلى الأمبيرمتر (A)." },
+            { id: 7, a: 'amm_out',  b: 'hc1_A',     col: '#ef4444', arc: 18, done: false, dualFeed: true, hint: "7. إغلاق دارة هلمهولتز: اسحب من الأمبيرمتر إلى الوشيعة (A و Z) ومنها لسالب المنبع." }
+        );
+
+        function isHeated() { return requiredWires.find(w => w.id === 1).done; }
+        function isAccelerating() { return isHeated() && requiredWires.find(w => w.id === 2).done && requiredWires.find(w => w.id === 3).done; }
+        function isHelmholtzActive() {
+            return isAccelerating() &&
+                   requiredWires.find(w => w.id === 4).done &&
+                   requiredWires.find(w => w.id === 5).done &&
+                   requiredWires.find(w => w.id === 6).done &&
+                   requiredWires.find(w => w.id === 7).done;
+        }
+
+        function updateGuideUI(err) {
+            const msg = document.getElementById('guide-msg');
+            const done = requiredWires.filter(w => w.done).length;
+            if (err) { msg.innerHTML = "<b style='color:#ef4444'>توصيل خاطئ!</b> " + err; return; }
+            if (done === 7) {
+                msg.innerHTML = "<b style='color:#22c55e'>اكتمل التوصيل (7/7)!</b> اضبط تيار هلمهولتز (125mA أو 250mA) والمس الشبكة لقراءة (x, y).";
+            } else {
+                const next = requiredWires.find(w => !w.done);
+                msg.innerHTML = "<b>المهمة (" + done + "/7):</b> " + next.hint;
+            }
+        }
+        const touchArea = document.getElementById('touch-area');
+        touchArea.addEventListener('contextmenu', e => e.preventDefault());
+
+        touchArea.addEventListener('pointerdown', e => {
+            if (e.target.tagName === 'BUTTON') return;
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (pointers.size === 2) {
+                dragMode = 'pinch_pan';
+                activeSocket = null;
+                const pts = Array.from(pointers.values());
+                initialPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                initialZoom = zoomLevel;
+                lastPinchCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+                return;
+            }
+            if (e.button === 2) {
+                dragMode = 'pan_mouse';
+                lastX = e.clientX;
+                lastY = e.clientY;
+                return;
+            }
+
+            const rect = touchArea.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            let nearest = null;
+            let minDist = 36;
+            screenSockets.forEach(s => {
+                const d = Math.hypot(s.x - px, s.y - py);
+                if (d < minDist) { minDist = d; nearest = s.id; }
+            });
+            if (nearest) {
+                dragMode = 'wire';
+                activeSocket = nearest;
+                pointerPos = { x: px, y: py };
+            } else {
+                dragMode = 'rotate';
+                lastX = e.clientX;
+                lastY = e.clientY;
+            }
+        });
+
+        window.addEventListener('pointermove', e => {
+            if (pointers.has(e.pointerId)) {
+                pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }
+
+            if (dragMode === 'pinch_pan' && pointers.size === 2) {
+                const pts = Array.from(pointers.values());
+                const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                if (initialPinchDist > 0) {
+                    zoomLevel = Math.max(0.6, Math.min(2.6, initialZoom * (curDist / initialPinchDist)));
+                }
+                const curCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+                if (lastPinchCenter) {
+                    panX += curCenter.x - lastPinchCenter.x;
+                    panY += curCenter.y - lastPinchCenter.y;
+                }
+                lastPinchCenter = curCenter;
+                return;
+            }
+            if (dragMode === 'pan_mouse') {
+                panX += e.clientX - lastX;
+                panY += e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                return;
+            }
+            if (dragMode === 'wire') {
+                const rect = touchArea.getBoundingClientRect();
+                pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            } else if (dragMode === 'rotate' && pointers.size === 1) {
+                rotY += (e.clientX - lastX) * 0.009;
+                rotX = Math.max(0.18, Math.min(1.05, rotX + (e.clientY - lastY) * 0.007));
+                lastX = e.clientX;
+                lastY = e.clientY;
+            }
+        });
+
+        function handlePointerEnd(e) {
+            pointers.delete(e.pointerId);
+            if (pointers.size < 2) {
+                initialPinchDist = null;
+                lastPinchCenter = null;
+            }
+            if (dragMode === 'wire' && activeSocket) {
+                let target = null;
+                let minDist = 38;
+                screenSockets.forEach(s => {
+                    if (s.id !== activeSocket) {
+                        const d = Math.hypot(s.x - pointerPos.x, s.y - pointerPos.y);
+                        if (d < minDist) { minDist = d; target = s.id; }
+                    }
+                });
+                if (target) {
+                    const match = requiredWires.find(w => (w.a === activeSocket && w.b === target) || (w.b === activeSocket && w.a === target));
+                    if (match) { match.done = true; updateGuideUI(null); }
+                    else { updateGuideUI("راجع طرفي التوصيل حسب الشكل (3)."); }
+                }
+            }
+            if (pointers.size === 0) {
+                dragMode = 'none';
+                activeSocket = null;
+            }
+        }
+
+        window.addEventListener('pointerup', handlePointerEnd);
+        window.addEventListener('pointercancel', handlePointerEnd);
+        touchArea.addEventListener('wheel', e => {
+            e.preventDefault();
+            zoomLevel = Math.max(0.6, Math.min(2.6, zoomLevel - e.deltaY * 0.001));
+        }, { passive: false });
+
+        document.getElementById('reset-view-btn').addEventListener('click', () => {
+            zoomLevel = 1.0; panX = 0; panY = 0; rotY = 0.0; rotX = 0.42;
+        });
+        document.getElementById('auto-wire-btn').addEventListener('click', () => {
+            requiredWires.forEach(w => w.done = true); updateGuideUI(null);
+        });
+        document.getElementById('rewire-btn').addEventListener('click', () => {
+            requiredWires.forEach(w => w.done = false); updateGuideUI(null);
+        });
+        document.getElementById('im-slider').addEventListener('input', e => {
+            Im_mA = parseFloat(e.target.value);
+            document.getElementById('im-val').textContent = Im_mA + ' mA';
+        });
+        document.getElementById('va-slider').addEventListener('input', e => {
+            Va = parseFloat(e.target.value);
+            document.getElementById('va-val').textContent = Va + ' V';
+        });
+
+        const gridCanvas = document.getElementById('beamGridCanvas');
+        function updateCursorFromEvent(e) {
+            const rect = gridCanvas.getBoundingClientRect();
+            const px = (e.clientX - rect.left) * (gridCanvas.width / rect.width);
+            const gx = 38;
+            const gw = gridCanvas.width - 54;
+            const xVal = Math.max(0, Math.min(10, ((px - gx) / gw) * 10));
+            cursorX_cm = Math.round(xVal * 2) / 2;
+        }
+        gridCanvas.addEventListener('pointerdown', e => {
+            updateCursorFromEvent(e);
+            gridCanvas.setPointerCapture(e.pointerId);
+        });
+        gridCanvas.addEventListener('pointermove', e => {
+            if (e.buttons > 0) updateCursorFromEvent(e);
+        });
+        function project3D(x, y, z, cx, cy, scale) {
+            const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+            const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+            const x1 = x * cosY - z * sinY, z1 = z * cosY + x * sinY;
+            const y2 = y * cosX - z1 * sinX, z2 = z1 * cosX + y * sinX;
+            const f = 570 / (570 + z2);
+            return { x: cx + x1 * scale * f, y: cy + y2 * scale * f, z: z2, f };
+        }
+
+        function drawShadow3D(ctx, x, z, w, d, cx, cy, scale) {
+            const hw = w * 0.56, hd = d * 0.56;
+            const pts = new Array(
+                project3D(x - hw, 6, z - hd, cx, cy, scale), project3D(x + hw, 6, z - hd, cx, cy, scale),
+                project3D(x + hw, 6, z + hd, cx, cy, scale), project3D(x - hw, 6, z + hd, cx, cy, scale)
+            );
+            ctx.beginPath();
+            pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fillStyle = 'rgba(0, 0, 0, 0.48)'; ctx.fill();
+        }
+
+        function drawBox3D(ctx, x, y, z, w, h, d, cols, cx, cy, scale, strokeCol) {
+            const hw = w / 2, hh = h / 2, hd = d / 2;
+            const pts = new Array(
+                project3D(x - hw, y - hh, z - hd, cx, cy, scale), project3D(x + hw, y - hh, z - hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z - hd, cx, cy, scale), project3D(x - hw, y + hh, z - hd, cx, cy, scale),
+                project3D(x - hw, y - hh, z + hd, cx, cy, scale), project3D(x + hw, y - hh, z + hd, cx, cy, scale),
+                project3D(x + hw, y + hh, z + hd, cx, cy, scale), project3D(x - hw, y + hh, z + hd, cx, cy, scale)
+            );
+            const faces = new Array(
+                { idx: new Array(4, 5, 6, 7), col: cols.front }, { idx: new Array(0, 1, 2, 3), col: cols.front },
+                { idx: new Array(0, 1, 5, 4), col: cols.top }, { idx: new Array(1, 2, 6, 5), col: cols.side },
+                { idx: new Array(0, 3, 7, 4), col: cols.side }
+            );
+            faces.sort((a, b) => (b.idx.reduce((s, i) => s + pts.at(i).z, 0) - a.idx.reduce((s, i) => s + pts.at(i).z, 0)));
+            faces.forEach(f => {
+                ctx.beginPath();
+                f.idx.forEach((i, k) => {
+                    const p = pts.at(i);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath(); ctx.fillStyle = f.col; ctx.fill();
+                ctx.strokeStyle = strokeCol || 'rgba(15, 23, 42, 0.8)'; ctx.lineWidth = 1; ctx.stroke();
+            });
+            return project3D(x, y - hh, z, cx, cy, scale);
+        }
+
+        function drawLeftHelmholtzSupply(ctx, cx, cy, scale, active, mA) {
+            drawShadow3D(ctx, -162, 5, 46, 62, cx, cy, scale);
+            drawBox3D(ctx, -162, -12, 5, 42, 26, 58, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+            const lbl = project3D(-162, -27, 5, cx, cy, scale);
+            ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('منبع 10V + مقاومة', lbl.x, lbl.y);
+
+            drawShadow3D(ctx, -104, -14, 38, 36, cx, cy, scale);
+            drawBox3D(ctx, -104, -4, -14, 34, 14, 32, { top: '#eab308', front: '#ca8a04', side: '#854d0e' }, cx, cy, scale);
+            const lcd = drawBox3D(ctx, -104, -11.5, -16, 28, 1, 14, { top: '#84a98c', front: '#52796f', side: '#354f52' }, cx, cy, scale);
+            ctx.fillStyle = '#090d16'; ctx.font = `bold ${Math.max(7.5, Math.round(8.5 * lcd.f))}px monospace`;
+            ctx.fillText((active ? mA : 0) + 'mA', lcd.x, lcd.y + 3);
+        }
+
+        function drawRightAccelAndHeatSupply(ctx, cx, cy, scale, accelOn, vaVal) {
+            drawShadow3D(ctx, 148, 8, 76, 68, cx, cy, scale);
+            drawBox3D(ctx, 148, -14, 8, 72, 36, 62, { top: '#334155', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+
+            drawBox3D(ctx, 162, -32.3, 8, 36, 1, 54, { top: '#0f172a', front: '#0f172a', side: '#0f172a' }, cx, cy, scale, '#38bdf8');
+            const dcTitle = project3D(162, -33.5, -15, cx, cy, scale);
+            ctx.fillStyle = '#38bdf8'; ctx.font = `bold ${Math.max(7.5, Math.round(8.5 * dcTitle.f))}px sans-serif`; ctx.textAlign = 'center';
+            ctx.fillText('منبع مستمر', dcTitle.x, dcTitle.y);
+
+            const lcd = drawBox3D(ctx, 162, -32.8, -4, 30, 1.2, 12, { top: '#020617', front: '#020617', side: '#020617' }, cx, cy, scale, '#0284c7');
+            ctx.fillStyle = '#7dd3fc'; ctx.font = `bold ${Math.max(7, Math.round(8 * lcd.f))}px monospace`;
+            ctx.fillText((accelOn ? vaVal : 0) + 'V', lcd.x, lcd.y + 2.5);
+
+            const pPlus = project3D(175, -33, 6, cx, cy, scale);
+            const pMinus = project3D(175, -33, 24, cx, cy, scale);
+            ctx.fillStyle = '#ef4444'; ctx.font = 'bold 10px monospace'; ctx.fillText('+', pPlus.x, pPlus.y);
+            ctx.fillStyle = '#cbd5e1'; ctx.fillText('-', pMinus.x, pMinus.y);
+
+            drawBox3D(ctx, 128, -32.3, 8, 26, 1, 54, { top: '#1c1917', front: '#1c1917', side: '#1c1917' }, cx, cy, scale, '#f59e0b');
+            const acTitle = project3D(128, -33.5, -13, cx, cy, scale);
+            ctx.fillStyle = '#fbbf24'; ctx.font = `bold ${Math.max(7.5, Math.round(8.5 * acTitle.f))}px sans-serif`;
+            ctx.fillText('منبع متناوب', acTitle.x, acTitle.y);
+
+            const acVolt = project3D(128, -33.5, 22, cx, cy, scale);
+            ctx.fillStyle = '#fde68a'; ctx.font = `bold ${Math.max(7.5, Math.round(8.5 * acVolt.f))}px monospace`;
+            ctx.fillText('6.3V ~', acVolt.x, acVolt.y);
+
+            const pAc2 = project3D(128, -32.5, 11, cx, cy, scale);
+            ctx.beginPath(); ctx.arc(pAc2.x, pAc2.y, 4.2 * pAc2.f, 0, Math.PI * 2);
+            ctx.fillStyle = '#d97706'; ctx.fill(); ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1; ctx.stroke();
+        }
+        function calcMagneticDeflection() {
+            const I_amp = (isHelmholtzActive() ? Im_mA : 0) / 1000;
+            const B_tesla = Math.pow(0.8, 1.5) * mu0 * N_turns * I_amp / R_coil_m;
+            if (B_tesla < 1e-7 || Va <= 0) return { B_tesla: 0, R_cm: Infinity };
+            const R_m = (1 / B_tesla) * Math.sqrt((2 * m_elec * Va) / e_charge);
+            return { B_tesla, R_cm: R_m * 100 };
+        }
+
+        function calcCircularY_cm(x_cm, R_cm) {
+            if (!isFinite(R_cm) || R_cm <= 0) return 0;
+            if (x_cm >= R_cm) return R_cm;
+            return R_cm - Math.sqrt(Math.max(0, R_cm * R_cm - x_cm * x_cm));
+        }
+
+             function drawSingleHelmholtzCoil3D(ctx, zPos, cx, cy, scale) {
+            const centerX = 0;
+            const centerY = -26;
+            const radius = 38;
+            const segs = 40;
+
+            // ذراع التثبيت المعدني بين قاعدة (A-Z) والوشيعة
+            drawBox3D(ctx, -24, -14, zPos * 0.85, 16, 18, 6, { top: '#475569', front: '#334155', side: '#1e293b' }, cx, cy, scale);
+
+            // رسم الإطار الخارجي الداكن للوشيعة (لإعطاء سماكة 3D)
+            ctx.save();
+            ctx.beginPath();
+            for (let i = 0; i <= segs; i++) {
+                const a = (i / segs) * Math.PI * 2;
+                const px = centerX + Math.cos(a) * radius;
+                const py = centerY + Math.sin(a) * radius;
+                const pt = project3D(px, py, zPos, cx, cy, scale);
+                i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 7.5 * scale;
+            ctx.stroke();
+
+            // طبقة اللفات النحاسية الوسطى
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 4.8 * scale;
+            ctx.stroke();
+
+            // اللمعة النحاسية الخارجية للأسلاك
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.8 * scale;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawTubeAndHelmholtz3D(ctx, cx, cy, scale) {
+            const heated = isHeated();
+            const accel = isAccelerating();
+            const magOn = isHelmholtzActive() && Im_mA > 0;
+            const { R_cm } = calcMagneticDeflection();
+
+            // تحديد أي الوشيعتين في الخلف وأيهما في الأمام حسب زاوية التدوير الحالية
+            const pCoil1 = project3D(0, -26, -22, cx, cy, scale);
+            const pCoil2 = project3D(0, -26, 22, cx, cy, scale);
+            const backCoilZ  = pCoil1.z > pCoil2.z ? -22 : 22;
+            const frontCoilZ = pCoil1.z > pCoil2.z ? 22 : -22;
+
+            // 1. رسم الوشيعة الخلفية أولاً (خلف الأنبوب)
+            drawSingleHelmholtzCoil3D(ctx, backCoilZ, cx, cy, scale);
+
+            // 2. عنق الأنبوب الأيمن وسلك التنغستين الحلزوني البارز
+            drawBox3D(ctx, 48, -26, 0, 42, 18, 18, { top: 'rgba(148, 163, 184, 0.22)', front: 'rgba(148, 163, 184, 0.15)', side: 'rgba(148, 163, 184, 0.18)' }, cx, cy, scale, '#64748b');
+
+            const leg1S = project3D(66, -23, -3, cx, cy, scale), leg1E = project3D(56, -23, -3, cx, cy, scale);
+            const leg2S = project3D(66, -29, 3, cx, cy, scale),  leg2E = project3D(56, -29, 3, cx, cy, scale);
+            ctx.save();
+            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.8 * leg1S.f;
+            ctx.beginPath(); ctx.moveTo(leg1S.x, leg1S.y); ctx.lineTo(leg1E.x, leg1E.y); ctx.moveTo(leg2S.x, leg2S.y); ctx.lineTo(leg2E.x, leg2E.y); ctx.stroke();
+
+            ctx.beginPath();
+            const loops = 6;
+            for (let i = 0; i <= loops * 4; i++) {
+                const t = i / (loops * 4);
+                const px = 56 - t * 8;
+                const py = -26 + Math.sin(t * loops * Math.PI * 2) * 3.2;
+                const pz = Math.cos(t * loops * Math.PI * 2) * 2.2;
+                const pt = project3D(px, py, pz, cx, cy, scale);
+                i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y);
+            }
+            if (heated) {
+                ctx.strokeStyle = '#f97316'; ctx.shadowColor = '#fb923c'; ctx.shadowBlur = 16; ctx.lineWidth = 3.2 * leg1S.f; ctx.stroke();
+                ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.4 * leg1S.f; ctx.stroke();
+            } else {
+                ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.2 * leg1S.f; ctx.stroke();
+            }
+            ctx.restore();
+
+            const wLbl = project3D(52, -41, 0, cx, cy, scale);
+            ctx.fillStyle = heated ? '#fdba74' : '#cbd5e1'; ctx.font = `bold ${Math.max(8, Math.round(8.5 * wLbl.f))}px sans-serif`; ctx.textAlign = 'center';
+            ctx.fillText('سلك تنغستين', wLbl.x, wLbl.y);
+
+            // 3. الكرة الزجاجية لأنبوب تيلترون في المنتصف (X = 0)
+            const center = project3D(0, -26, 0, cx, cy, scale);
+            const R = 35 * center.f;
+            ctx.save();
+            ctx.beginPath(); ctx.arc(center.x, center.y, R, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.09)'; ctx.fill();
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)'; ctx.lineWidth = 1.8; ctx.stroke();
+            ctx.restore();
+
+            // الحزمة الإلكترونية الزرقاء المتوهجة
+            if (accel) {
+                ctx.save();
+                ctx.strokeStyle = '#38bdf8'; ctx.shadowColor = '#0ea5e9'; ctx.shadowBlur = 12; ctx.lineWidth = 3 * center.f;
+                ctx.beginPath();
+                const steps = 30;
+                for (let i = 0; i <= steps; i++) {
+                    const xCm = (i / steps) * 10;
+                    const yCm = magOn ? calcCircularY_cm(xCm, R_cm) : 0;
+                    const bx = 26 - (xCm / 10) * 54;
+                    const by = -26 - Math.min(5.5, yCm) * 5.0;
+                    const bp = project3D(bx, by, 0, cx, cy, scale);
+                    if (Math.hypot(bp.x - center.x, bp.y - center.y) <= R * 0.94) {
+                        i === 0 ? ctx.moveTo(bp.x, bp.y) : ctx.lineTo(bp.x, bp.y);
+                    }
+                }
+                ctx.stroke();
+                ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.2 * center.f; ctx.stroke();
+                ctx.restore();
+            }
+
+            // 4. رسم الوشيعة الأمامية (أمام الأنبوب) وقاعدتي التوصيل A - Z
+            drawSingleHelmholtzCoil3D(ctx, frontCoilZ, cx, cy, scale);
+
+            drawBox3D(ctx, -32, -2, -16, 16, 12, 24, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale);
+            drawBox3D(ctx, -32, -2, 16,  16, 12, 24, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale);
+            const pA1 = project3D(-32, -9, -24, cx, cy, scale), pZ1 = project3D(-32, -9, -8, cx, cy, scale);
+            const pA2 = project3D(-32, -9, 24, cx, cy, scale),  pZ2 = project3D(-32, -9, 8, cx, cy, scale);
+            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('A', pA1.x - 9, pA1.y); ctx.fillText('Z', pZ1.x - 9, pZ1.y);
+            ctx.fillText('A', pA2.x - 9, pA2.y); ctx.fillText('Z', pZ2.x - 9, pZ2.y);
+        }
+
+        function drawWire3D(ctx, p1, p2, col, arcH, cx, cy, scale) {
+            const s1 = project3D(p1.x, p1.y, p1.z, cx, cy, scale);
+            const s2 = project3D(p2.x, p2.y, p2.z, cx, cy, scale);
+            const sm = project3D((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - arcH, (p1.z + p2.z) / 2, cx, cy, scale);
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = col; ctx.lineWidth = 3.0 * ((s1.f + s2.f) / 2);
+            ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.quadraticCurveTo(sm.x, sm.y, s2.x, s2.y); ctx.stroke();
+            ctx.restore();
+        }
+        function renderBeamGrid() {
+            const canvas = document.getElementById('beamGridCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const gx = 38, gy = 22, gw = w - 54, gh = h - 46;
+            const cy = gy + gh * 0.85;
+            const scaleX = gw / 10;
+            const scaleY = (cy - gy) / 6;
+
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.strokeStyle = '#0f2942'; ctx.lineWidth = 1;
+            for (let ix = 0; ix <= 10; ix++) {
+                const px = gx + ix * scaleX;
+                ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px, gy + gh); ctx.stroke();
+                ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+                ctx.fillText(ix.toString(), px, gy + gh + 14);
+            }
+            for (let iy = 0; iy <= 6; iy++) {
+                const py = cy - iy * scaleY;
+                ctx.beginPath(); ctx.moveTo(gx, py); ctx.lineTo(gx + gw, py); ctx.stroke();
+                ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace'; ctx.textAlign = 'right';
+                ctx.fillText(iy.toString(), gx - 6, py + 3);
+            }
+
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(gx, cy); ctx.lineTo(gx + gw, cy); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + gh); ctx.stroke();
+
+            ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 11px sans-serif';
+            ctx.fillText('y (cm)', gx + 28, gy + 12); ctx.fillText('x (cm)', gx + gw - 16, cy + 14);
+
+            const accel = isAccelerating();
+            const magOn = isHelmholtzActive() && Im_mA > 0;
+            const { R_cm } = calcMagneticDeflection();
+            const yAtCursor = magOn ? calcCircularY_cm(cursorX_cm, R_cm) : 0;
+
+            document.getElementById('read-x').textContent = cursorX_cm.toFixed(1);
+            document.getElementById('read-y').textContent = accel ? yAtCursor.toFixed(2) : '0.00';
+            document.getElementById('read-r').textContent = (magOn && isFinite(R_cm)) ? R_cm.toFixed(1) : '∞';
+
+            if (accel) {
+                ctx.save();
+                ctx.strokeStyle = '#38bdf8'; ctx.shadowColor = '#0ea5e9'; ctx.shadowBlur = 12; ctx.lineWidth = 3.2;
+                ctx.beginPath();
+                const maxDrawX = magOn ? Math.min(10, R_cm) : 10;
+                for (let x = 0; x <= maxDrawX; x += 0.15) {
+                    const y = magOn ? calcCircularY_cm(x, R_cm) : 0;
+                    const px = gx + x * scaleX;
+                    const py = cy - y * scaleY;
+                    if (py >= gy) { x === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+                }
+                ctx.stroke();
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+                ctx.restore();
+
+                const clampedX = Math.min(cursorX_cm, maxDrawX);
+                const selPx = gx + clampedX * scaleX;
+                const selPy = Math.max(gy, cy - (magOn ? calcCircularY_cm(clampedX, R_cm) : 0) * scaleY);
+                ctx.setLineDash([4, 4]); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(selPx, cy); ctx.lineTo(selPx, selPy); ctx.moveTo(gx, selPy); ctx.lineTo(selPx, selPy); ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(selPx, selPy, 4.5, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        function renderAll() {
+            const canvas = document.getElementById('scene3d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const isMobile = canvas.width < 520;
+            const cx = canvas.width / 2 + panX;
+            const cy = canvas.height / 2 + (isMobile ? 12 : 20) + panY;
+            const baseScale = Math.min(canvas.width / (isMobile ? 405 : 435), canvas.height / (isMobile ? 255 : 270));
+            const scale = baseScale * zoomLevel;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawBox3D(ctx, 0, 14, 0, 405, 14, 175, { top: '#1e293b', front: '#0f172a', side: '#020617' }, cx, cy, scale, '#334155');
+            drawBox3D(ctx, 0, 6.5, 0, 400, 2, 170, { top: '#273549', front: '#1e293b', side: '#0f172a' }, cx, cy, scale);
+
+            drawLeftHelmholtzSupply(ctx, cx, cy, scale, isHelmholtzActive(), Im_mA);
+            drawTubeAndHelmholtz3D(ctx, cx, cy, scale);
+            drawRightAccelAndHeatSupply(ctx, cx, cy, scale, isAccelerating(), Va);
+
+            requiredWires.forEach(w => {
+                if (!w.done) return;
+                if (w.dualHeat) {
+                    drawWire3D(ctx, sockets3D.psR_heat, sockets3D.tube_heat, '#f59e0b', w.arc, cx, cy, scale);
+                    drawWire3D(ctx, { x: 128, y: -12, z: 11 }, { x: 58, y: -24, z: 5 }, '#d97706', w.arc - 3, cx, cy, scale);
+                } else if (w.dualFeed) {
+                    drawWire3D(ctx, sockets3D.amm_out, sockets3D.hc1_A, '#ef4444', w.arc, cx, cy, scale);
+                    drawWire3D(ctx, sockets3D.hc1_Z, sockets3D.dcL_neg, '#0f172a', 14, cx, cy, scale);
+                } else {
+                    drawWire3D(ctx, sockets3D[w.a], sockets3D[w.b], w.col, w.arc, cx, cy, scale);
+                }
+            });
+
+            screenSockets = new Array();
+            const nextW = requiredWires.find(w => !w.done);
+            Object.entries(sockets3D).forEach(([id, pos]) => {
+                const p = project3D(pos.x, pos.y, pos.z, cx, cy, scale);
+                screenSockets.push({ id, x: p.x, y: p.y });
+                const hi = nextW && (nextW.a === id || nextW.b === id);
+                const rad = (isMobile ? (hi ? 7.5 : 5.2) : (hi ? 6.5 : 4.6)) * p.f;
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+
+                let fillCol = '#090d16';
+                if (hi) fillCol = '#facc15';
+                else if (pos.type === 'red') fillCol = '#ef4444';
+                else if (pos.type === 'amber') fillCol = '#f59e0b';
+
+                ctx.fillStyle = fillCol; ctx.fill();
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = hi ? 2 : 1.2; ctx.stroke();
+            });
+
+            if (dragMode === 'wire' && activeSocket) {
+                const st = screenSockets.find(s => s.id === activeSocket);
+                if (st) {
+                    ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(pointerPos.x, pointerPos.y);
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+                }
+            }
+
+            renderBeamGrid();
+            requestAnimationFrame(renderAll);
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>
